@@ -60,13 +60,13 @@
     avancar(yaw, dur = .42) { const d = ((yaw - this.yaw + 180) % 360 + 360) % 360 - 180; this.vy = this.vp = 0; return new Promise(ok => { this.passo = { t: 0, dur, yaw: this.yaw, giro: d, fov: this.fov, ok }; setTimeout(ok, dur * 1000 + 400); /* aba escondida não desenha */ }); }
     _quadro(t) {
       const dt = Math.min(.05, (t - this._t) / 1000); this._t = t; if (!this.tb) return;
-      const antes = [this.yaw, this.pitch, this.fov, this.mix].join();
       if (this.girando && !this.arrasta) this.yaw += this.velocidade * dt;
       if (!this.arrasta) { this.yaw += this.vy * dt; this.pitch += this.vp * dt; const k = Math.exp(-4 * dt); this.vy = Math.abs(this.vy) < .05 ? 0 : this.vy * k; this.vp = Math.abs(this.vp) < .05 ? 0 : this.vp * k; }
       this.pitch = lim(this.pitch, -85, 85); this.fov += (this.fovAlvo - this.fov) * Math.min(1, dt * 9); if (Math.abs(this.fovAlvo - this.fov) < .02) this.fov = this.fovAlvo;
       if (this.passo) { const p = this.passo; p.t = Math.min(1, p.t + dt / p.dur); const k = p.t * p.t * (3 - 2 * p.t); this.yaw = p.yaw + p.giro * k; this.fov = this.fovAlvo = p.fov * (1 - .3 * k); if (p.t === 1) { this.passo = null; p.ok(); } }
       if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / .6);
-      if (this._sujo || antes !== [this.yaw, this.pitch, this.fov, this.mix].join()) this.desenhar();
+      const vista = [this.yaw, this.pitch, this.fov, this.mix].join(); // compara com o último desenho: o arraste muda o giro entre um quadro e outro
+      if (this._sujo || vista !== this._vista) { this._vista = vista; this.desenhar(); }
     }
     desenhar() {
       const gl = this.gl, c = this.c, r = this.op.captura ? 1 : Math.min(2, devicePixelRatio || 1);
