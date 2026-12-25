@@ -24,3 +24,11 @@
 .passos{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:24px}.passos div{background:#fff;border-radius:var(--raio);box-shadow:var(--sombra);padding:22px 24px}.passos b{font-weight:500;font-size:18px}.passos p{color:var(--suave);font-size:15px;margin-top:4px}
 footer{background:var(--azul);color:#fff;margin-top:76px}.rodape{max-width:1240px;margin:auto;padding:34px 24px;display:flex;flex-wrap:wrap;gap:28px 56px;align-items:center;font-size:14px}.credito{margin-left:auto;display:flex;align-items:center;gap:14px;text-decoration:none}.credito img{height:62px;width:auto}
 @media(max-width:860px){.topo nav{display:none}.topo{justify-content:space-between}.grade>.cartao{grid-column:1/-1!important}.projeto,.passos{grid-template-columns:1fr;gap:28px}.credito{margin-left:0}}
+@media(max-width:600px){
+.faixa nav{justify-content:center;gap:2px 14px;padding:4px 12px;font-size:12.5px}.faixa a{padding:6px 0}.faixa span,#hero-local .vendo{display:none}
+.topo{padding:8px 16px;gap:12px}.topo .logo-pmvv{height:44px}.topo .bt{padding:0 14px}
+.hero{height:min(72svh,600px);min-height:420px}.hero-texto{left:20px;right:20px;max-width:none}.hero h1{font-size:40px}.hero p{font-size:17px;margin:14px 44px 22px 0}.hero-texto .bt{min-height:48px;padding:0 24px;font-size:16px}
+.hero::after{background:linear-gradient(0deg,rgba(4,30,60,.7),rgba(4,30,60,.5) 60%,rgba(4,30,60,.2))}.hero-pe{left:20px;right:20px;bottom:14px}#hero-pontos button{height:44px}#hero-local{min-height:44px}
+.bloco{padding:44px 16px 0}.bloco h2{font-size:27px}.bloco-topo{margin-bottom:20px}.filtros{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px;width:100vw;scrollbar-width:none}.filtros::-webkit-scrollbar{display:none}.filtros button{flex:none;min-height:44px}
+.grade{gap:16px}.cartao-pe .bt-ic{width:44px;height:44px}.passos{gap:12px}.projeto-foto img{box-shadow:-5px 5px 0 #c3d3e6}footer{margin-top:52px}.rodape{padding:30px 20px calc(30px + env(safe-area-inset-bottom));gap:22px}
+}

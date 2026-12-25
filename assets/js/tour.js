@@ -5,11 +5,13 @@
   if (editar) VV.locais.forEach(l => l.tour3dvista = '');
   window.VV_VISTAS ||= {}; // ângulos de chegada escolhidos no editor
   let local, ponto, naTela = null, girando = !lento && !editar, demo, ponte;
+  const tela = matchMedia('(max-width: 760px), (max-height: 500px)'), cel = () => tela.matches && !editar; // celular em pé ou deitado: usa os estilos ".cel" de tour.css
 
   app.innerHTML = `
   <canvas id="v360" tabindex="0" aria-label="Imagem em 360 graus. Arraste ou use as setas para olhar ao redor."></canvas>
   <iframe id="v3d" title="Tour virtual 360" allow="fullscreen; xr-spatial-tracking; accelerometer; gyroscope; magnetometer; autoplay" hidden></iframe>
   <nav id="setas" aria-label="Caminhos a partir daqui"></nav>
+  <div id="veu" hidden></div>
   <header class="barra"><a class="marca" href="${RAIZ}" title="Voltar ao portal">${logo(false)}<span>${VV.projeto}</span></a>
     <nav class="locais" aria-label="Trocar de local"><button class="locais-bt" aria-expanded="false">${I.mapa}<span></span></button><ul>${VV.locais.map(l => `<li>${l.pontos.length ? `<a href="${urlLocal(l)}" data-l="${l.slug}">${l.nome}<span class="previa" aria-hidden="true"><img src="${mini(l.capa)}" alt=""><span>${l.pontos.length} pontos em 360°</span></span></a>` : `<span class="indisponivel" title="Em breve">${l.nome}<small>Em breve</small></span>`}</li>`).join('')}</ul></nav>
     <button class="bt bt-azul" id="b-comp">${I.enviar}<span>Compartilhar</span></button></header>
@@ -19,9 +21,10 @@
   <aside class="ficha" id="ficha" aria-label="Sobre o local" hidden></aside>
   <div class="doca"><button class="bt-doca" id="b-ant">${I.esq}</button><div class="agora" aria-live="polite"><b></b><span></span></div><button class="bt-doca" id="b-prox">${I.dir}</button></div>
   <div class="ferramentas" role="toolbar" aria-label="Controles da visualização">
+    <button class="bt-doca so-cel" id="b-lista" aria-expanded="false">${I.lista}<span class="rot">Pontos</span></button><button class="bt-doca so-cel" id="b-mapa" aria-pressed="false">${I.mapa}<span class="rot">Mapa</span></button>
     <button class="bt-doca" id="b-mais" aria-label="Aproximar" data-dica="Aproximar">${I.mais}</button><button class="bt-doca" id="b-menos" aria-label="Afastar" data-dica="Afastar">${I.menos}</button>
-    <button class="bt-doca" id="b-girar" aria-label="Giro automático" data-dica="Giro automático">${I.girar}</button><button class="bt-doca" id="b-vr" aria-label="Óculos de realidade virtual" data-dica="Óculos VR">${I.vr}</button>
-    <button class="bt-doca" id="b-limpar" aria-label="Esconder menus" data-dica="Esconder menus">${I.olho}</button><button class="bt-doca" id="b-tela" aria-label="Tela cheia" data-dica="Tela cheia">${I.tela}</button></div>
+    <button class="bt-doca" id="b-girar" aria-label="Giro automático" data-dica="Giro automático">${I.girar}<span class="rot">Girar</span></button><button class="bt-doca" id="b-vr" aria-label="Óculos de realidade virtual" data-dica="Óculos VR">${I.vr}<span class="rot">VR</span></button>
+    <button class="bt-doca" id="b-limpar" aria-label="Esconder menus" data-dica="Esconder menus">${I.olho}<span class="rot">Esconder</span></button><button class="bt-doca" id="b-tela" aria-label="Tela cheia" data-dica="Tela cheia">${I.tela}<span class="rot">Tela cheia</span></button></div>
   <button class="mostrar bt" id="b-mostrar" hidden>Mostrar menus</button>
   <div class="carga" id="carga" hidden><span></span>Abrindo o ponto</div>`;
 
@@ -44,7 +47,9 @@
     const giro = volta[1] + 180, outros = (VV_SETAS[q.id] || []).filter(s => s[0] !== de && natural(s[0], q.id) === 'andar'), frente = outros.filter(s => Math.abs(curva(s[1], giro)) < (outros.length > 1 ? 60 : 120)).sort((a, b) => Math.abs(curva(a[1], giro)) - Math.abs(curva(b[1], giro)))[0], g = frente ? subida(q.id, frente[0]) : 0;
     return g ? [frente[1], entre(-4 + g * 1.6, -22, 14), 82] : [giro, -4, 82];
   }
-  const mapa = MiniMapa(app, p => mostrar(local, p)), radar = () => { const c = $('#v360'); mapa.olhar(demo.yaw, demo.fov, c.clientWidth / c.clientHeight); };
+  const mapa = MiniMapa(app, p => mostrar(local, p), on => { $('#b-mapa').setAttribute('aria-pressed', on); if (on && naTela && demo && !local.tour3dvista) radar(); }), radar = () => { const c = $('#v360'); mapa.olhar(demo.yaw, demo.fov, c.clientWidth / c.clientHeight); };
+  // a tela em pé mostra pouco dos lados, e a deitada mostra pouco em altura: ajusta o zoom de chegada ao formato
+  const enquadrar = ([y, p, z = 82]) => { const c = $('#v360'), f = c.clientWidth / c.clientHeight; return [y, p, !cel() ? z : f < .85 ? Math.min(100, z + 14) : f > 1.7 ? z - 12 : z]; };
   let relCarga; const carga = on => { clearTimeout(relCarga); if (on) relCarga = setTimeout(() => $('#carga').hidden = false, 250); else $('#carga').hidden = true; };
 
   async function mostrar(l, p, { historico = 'push', do3dvista = false, vista = chegada(p) } = {}) {
@@ -60,7 +65,7 @@
     } else {
       if (ponte && mudouLocal) ponte.descarregar(); $('#v3d').hidden = true; $('#v360').hidden = false; carga(true);
       try { if (!demo) demo = new Visualizador360($('#v360'), { girar: girando, fov: 82, velocidade: 2.4, aoInteragir: () => definirGiro(false), aoDuplo: editar ? null : andarPara, aoDesenhar: () => { posicionar(); if (naTela && !local.tour3dvista) radar(); } }); demo.girar(girando);
-        const ok = await demo.abrir(`${RAIZ}demo-panoramas/${p.id}.jpg${editar ? '?v=' + Date.now() : ''}`, ...vista); if (ok) { carga(false); montarSetas(); if (window.EDITOR) { EDITOR.fechar(); EDITOR.desenhar(); } if (window.RETOQUES) RETOQUES.desenhar(); const i = l.pontos.indexOf(p), n = l.pontos[i + 1]; if (n) new Image().src = `${RAIZ}demo-panoramas/${n.id}.jpg`; }
+        const ok = await demo.abrir(`${RAIZ}demo-panoramas/${p.id}.jpg${editar ? '?v=' + Date.now() : ''}`, ...enquadrar(vista)); if (ok) { carga(false); montarSetas(); if (window.EDITOR) { EDITOR.fechar(); EDITOR.desenhar(); } if (window.RETOQUES) RETOQUES.desenhar(); const i = l.pontos.indexOf(p), n = l.pontos[i + 1]; if (n) new Image().src = `${RAIZ}demo-panoramas/${n.id}.jpg`; }
       } catch (e) { carga(false); avisar('Esta imagem não abriu. Escolha outro ponto ou recarregue a página.'); }
     }
   }
@@ -100,9 +105,9 @@
   // ajustes opcionais de cada seta, feitos no editor: tamanho (1 = normal), giro e inclinação em graus
   function estilo(a, s) { a.style.setProperty('--tam', s[3] ?? 1); a.style.setProperty('--giro', (s[4] || 0) + 'deg'); a.style.setProperty('--incl', (s[5] || 0) + 'deg'); a.style.setProperty('--lado', (s[7] || 0) + 'deg'); }
   function posicionar() {
-    if (!setas.length) return; const v = local.tour3dvista ? ponte : demo, c = $('#setas'), W = c.clientWidth, H = c.clientHeight; if (!v) return;
+    if (!setas.length) return; const v = local.tour3dvista ? ponte : demo, c = $('#setas'), W = c.clientWidth, H = c.clientHeight; if (!v) return; const reduz = cel() ? .78 : 1;
     for (const [a, s, tipo] of setas) { const p = v.projetar(s[1], s[2]), ok = p && p.x > -60 && p.x < W + 60 && p.y > -60 && p.y < H + 60; a.style.visibility = ok ? '' : 'hidden'; if (!ok) continue;
-      const k = tipo === 'andar' ? Math.min(1.1, Math.max(.8, .5 - s[2] / 40)) : 1; a.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${k})`; a.classList.toggle('dica-baixo', p.y < 190); }
+      const k = (tipo === 'andar' ? Math.min(1.1, Math.max(.8, .5 - s[2] / 40)) : 1) * reduz; a.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${k})`; a.classList.toggle('dica-baixo', p.y < 190); }
   }
   function arrastarSeta(a, s) {
     a.addEventListener('pointerdown', e => { a.setPointerCapture(e.pointerId); definirGiro(false); a.pega = [e.clientX, e.clientY]; });
@@ -112,12 +117,13 @@
   if (editar) { window.TOUR = { renomear(p, n) { p.nome = p.nome3dvista = n; const s = $(`#pontos a[data-p="${p.slug}"] > span`); if (s) s.textContent = n; if (p === ponto) { $('.agora b').textContent = n; document.title = `${n} | ${local.nome} em 360°`; } }, get local() { return local; }, get ponto() { return ponto; }, get demo() { return demo; }, mostrar, montarSetas, natural, chegada, deFrente, definirGiro: on => definirGiro(on), icone: s => (setas.find(x => x[1] === s) || [])[0], estilo: s => { const a = TOUR.icone(s); if (a) estilo(a, s); } }; }
 
   function montarLocal() {
-    $('.painel h1').textContent = local.nome; $('.locais-bt span').textContent = local.nome;
+    $('.painel h1').textContent = local.nome; app.classList.toggle('com-3dvista', !!local.tour3dvista); $('.locais-bt span').textContent = local.nome;
     $$('.locais a').forEach(a => a.dataset.l === local.slug ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     $('#pontos').innerHTML = local.grupos.map(g => `<section>${g.nome ? `<h2>${g.nome}</h2>` : ''}<ul>${g.pontos.map(p => `<li><a href="${urlLocal(local, p)}" data-p="${p.slug}"><img src="${mini(p.id)}" alt="" loading="lazy"><span>${p.nome}</span></a></li>`).join('')}</ul></section>`).join('');
     $('#pontos').scrollTop = 0;
-    $('#ficha').innerHTML = `<button class="bt-ic" id="f-fechar" aria-label="Fechar">${I.fechar}</button><img src="${mini(local.capa)}" alt=""><div><h2>${local.nome}</h2>${VV.textoProvisorio ? '<p class="provisorio">Texto provisório, a validar pela Secretaria de Comunicação.</p>' : ''}${local.texto.map(t => `<p>${t}</p>`).join('')}<a class="bt bt-azul" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(local.nome + ', Vila Velha, ES')}">${I.mapa}<span>Como chegar</span></a></div>`;
-    $('#f-fechar').onclick = () => { ficha(false); $('#b-info').focus(); };
+    $('#ficha').innerHTML = `<button class="bt-ic" id="f-fechar" aria-label="Fechar">${I.fechar}</button><img src="${mini(local.capa)}" alt=""><div><h2>${local.nome}</h2>${VV.textoProvisorio ? '<p class="provisorio">Texto provisório, a validar pela Secretaria de Comunicação.</p>' : ''}${local.texto.map(t => `<p>${t}</p>`).join('')}<a class="bt bt-azul" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(local.nome + ', Vila Velha, ES')}">${I.mapa}<span>Como chegar</span></a><button class="bt so-cel cred-bt" id="f-cred">Tour virtual por VIX360</button></div>`;
+    $('#f-cred').onclick = e => UI.creditos(innerWidth / 2 - 165, innerHeight / 2 - 130, onde());
+    $('#f-fechar').onclick = () => { ficha(false); (cel() ? $('#b-lista') : $('#b-info')).focus(); };
   }
   function marcarPonto() {
     $$('#pontos a').forEach(a => { const s = a.dataset.p === ponto.slug; s ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); if (s) { const c = $('#pontos'), r = a.getBoundingClientRect(), k = c.getBoundingClientRect(); if (r.top < k.top || r.bottom > k.bottom) c.scrollTop += r.top - k.top - k.height / 2; } });
@@ -130,27 +136,36 @@
 
   /* ---------- Controles ---------- */
   const definirGiro = on => { girando = on; if (local && local.tour3dvista) ponte && ponte.girar(on); else if (demo) demo.girar(on); $('#b-girar').setAttribute('aria-pressed', on); };
-  const ficha = on => { $('#ficha').hidden = !on; $('#b-info').setAttribute('aria-expanded', on); };
-  const painel = on => { $('#painel').hidden = !on; $('#b-abrir').hidden = on; app.classList.toggle('sem-painel', !on); };
+  const veu = () => { const on = cel() && (!$('#painel').hidden || !$('#ficha').hidden || $('.locais').classList.contains('aberto')); $('#veu').hidden = !on; const a = $('#aviso'); if (on && a && a.matches(':popover-open')) a.hidePopover(); };
+  const ficha = on => { $('#ficha').hidden = !on; $('#b-info').setAttribute('aria-expanded', on); if (on && cel()) painel(false); veu(); };
+  const painel = on => { $('#painel').hidden = !on; $('#b-abrir').hidden = on; $('#b-lista').setAttribute('aria-expanded', on); app.classList.toggle('sem-painel', !on); if (on && cel()) { ficha(false); locais(false); marcarPonto(); } veu(); };
+  const locais = on => { $('.locais').classList.toggle('aberto', on); $('.locais-bt').setAttribute('aria-expanded', on); if (on && cel()) { painel(false); ficha(false); } veu(); };
+  const recolher = () => { painel(false); ficha(false); locais(false); }; // fecha as gavetas do celular
+  const formato = () => { app.classList.toggle('cel', cel()); app.classList.toggle('deitado', cel() && innerWidth > innerHeight); };
+  formato(); addEventListener('resize', formato); tela.addEventListener('change', () => { formato(); ficha(false); painel(!cel()); });
+  $('#veu').onclick = recolher; $('#b-lista').onclick = () => painel($('#painel').hidden); $('#b-mapa').onclick = () => mapa.alternar(); $('.agora').onclick = () => { if (cel()) painel($('#painel').hidden); };
+  if (!document.fullscreenEnabled) app.classList.add('sem-tela-cheia'); // iPhone
+  // puxar a gaveta para baixo fecha
+  { const t = $('.painel-topo'); let y0 = null; t.addEventListener('pointerdown', e => y0 = cel() && !app.classList.contains('deitado') ? e.clientY : null); addEventListener('pointerup', e => { if (y0 !== null && e.clientY - y0 > 40) recolher(); y0 = null; }); t.addEventListener('pointercancel', () => y0 = null); }
   const menus = on => { app.classList.toggle('limpo', !on); $('#b-mostrar').hidden = on; (on ? $('#b-limpar') : $('#b-mostrar')).focus(); };
   narracao.aoMudar = () => { $('#b-ouvir').innerHTML = narracao.tocando ? I.parar + '<span>Parar</span>' : I.som + '<span>Ouvir</span>'; $('#b-ouvir').setAttribute('aria-pressed', narracao.tocando); }; narracao.aoMudar();
 
   const simples = e => !(e.metaKey || e.ctrlKey || e.shiftKey || e.button);
-  $('.locais').addEventListener('click', e => { const a = e.target.closest('a'); if (a && simples(e)) { e.preventDefault(); $('.locais').classList.remove('aberto'); a.blur(); if (a.dataset.l !== local.slug) mostrar(...achar(a.dataset.l)); } });
-  $('.locais-bt').onclick = e => e.currentTarget.setAttribute('aria-expanded', $('.locais').classList.toggle('aberto'));
-  $('#pontos').addEventListener('click', e => { const a = e.target.closest('a'); if (a && simples(e)) { e.preventDefault(); mostrar(...achar(local.slug, a.dataset.p)); } });
+  $('.locais').addEventListener('click', e => { const a = e.target.closest('a'); if (a && simples(e)) { e.preventDefault(); locais(false); a.blur(); if (a.dataset.l !== local.slug) mostrar(...achar(a.dataset.l)); } });
+  $('.locais-bt').onclick = () => locais(!$('.locais').classList.contains('aberto'));
+  $('#pontos').addEventListener('click', e => { const a = e.target.closest('a'); if (a && simples(e)) { e.preventDefault(); if (cel()) recolher(); mostrar(...achar(local.slug, a.dataset.p)); } });
   $('#b-ant').onclick = () => mostrar(...vizinho(-1)); $('#b-prox').onclick = () => mostrar(...vizinho(1));
-  $('#b-recolher').onclick = () => { painel(false); $('#b-abrir').focus(); }; $('#b-abrir').onclick = () => { painel(true); $('#b-recolher').focus(); };
+  $('#b-recolher').onclick = () => { painel(false); (cel() ? $('#b-lista') : $('#b-abrir')).focus(); }; $('#b-abrir').onclick = () => { painel(true); $('#b-recolher').focus(); };
   $('#b-info').onclick = () => ficha($('#ficha').hidden); $('#b-ouvir').onclick = () => narracao.alternar(local); $('#b-comp').onclick = () => compartilhar(local, ponto);
   $('#b-girar').onclick = () => definirGiro(!girando); const zoom = mais => local.tour3dvista ? ponte.zoom(mais) : demo && demo.zoom(mais ? -14 : 14); $('#b-mais').onclick = () => zoom(true); $('#b-menos').onclick = () => zoom(false);
   $('#b-vr').onclick = () => local.tour3dvista ? ponte.vr() : avisar('O modo VR funciona quando o tour do 3DVista estiver conectado.');
   $('#b-limpar').onclick = () => menus(false); $('#b-mostrar').onclick = () => menus(true);
   $('#b-tela').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => avisar('Este navegador não permite tela cheia.'));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dialog[open]')) { if (app.classList.contains('limpo')) menus(true); else if (!$('#ficha').hidden) { ficha(false); $('#b-info').focus(); } } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dialog[open]')) { if (app.classList.contains('limpo')) menus(true); else if (!$('#ficha').hidden) { ficha(false); (cel() ? $('#b-lista') : $('#b-info')).focus(); } else if (cel()) recolher(); } });
   addEventListener('popstate', () => { const [l, p] = daUrl(); mostrar(l, p, { historico: null }); });
 
   const daUrl = () => achar(location.pathname.replace(/index\.html$/, '').split('/').filter(Boolean).pop(), new URLSearchParams(location.search).get('ponto'));
-  if (!editar) setTimeout(() => { try { if (local.tour3dvista || localStorage.vvDuplo) return; localStorage.vvDuplo = 1; avisar(`Dê dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} na direção para onde quer andar.`); } catch (e) {} }, 3500);
+  if (!editar) setTimeout(() => { try { if (local.tour3dvista || localStorage.vvDuplo) return; localStorage.vvDuplo = 1; avisar(`Dê dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} na direção para onde quer andar.${cel() ? ' Use dois dedos para aproximar.' : ''}`); } catch (e) {} }, 3500);
   Lampejo($('#v3d'), () => naTela && [naTela, local.tour3dvista ? ponte : demo]);
-  definirGiro(girando); mostrar(...daUrl(), { historico: 'replace' }).then(() => { if (editar) { const s = document.createElement('script'); s.src = RAIZ + 'assets/js/editor.js'; document.body.append(s); app.classList.add('editando'); } }); UI.botaoDireito(document, onde); if (!editar) UI.vlibras();
+  if (cel()) painel(false); definirGiro(girando); mostrar(...daUrl(), { historico: 'replace' }).then(() => { if (editar) { const s = document.createElement('script'); s.src = RAIZ + 'assets/js/editor.js'; document.body.append(s); app.classList.add('editando'); } }); UI.botaoDireito(document, onde); if (!editar) UI.vlibras();
 })();

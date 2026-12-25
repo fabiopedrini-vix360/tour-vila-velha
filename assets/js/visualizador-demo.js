@@ -33,7 +33,8 @@
     }
     async abrir(url, yaw = 0, pitch = 0, fov) {
       const meu = ++this.pedido;
-      const img = new Image(); img.src = url; await img.decode();
+      const baixar = async () => { const i = new Image(); i.src = url; await i.decode(); return i; };
+      const img = await baixar().catch(() => new Promise(r => setTimeout(r, 900)).then(baixar)); // conexão de celular falha: tenta mais uma vez
       if (meu !== this.pedido) return false;            // o visitante já pediu outro ponto
       const gl = this.gl, tex = gl.createTexture();
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -75,9 +76,17 @@
       gl.drawArrays(gl.TRIANGLES, 0, 3); this._sujo = false; this.op.aoDesenhar && this.op.aoDesenhar();
     }
     _eventos() {
-      const c = this.c; let x, y, tt, ini, toque = null; // toque: [hora, x, y] do último clique sem arrastar
+      const c = this.c, dedos = new Map(); let x, y, tt, ini, pinca = null, toque = null; // toque: [hora, x, y] do último clique sem arrastar
+      const vao = () => { const [a, b] = [...dedos.values()]; return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])); };
+      // dois dedos: aproxima e afasta, sem girar a imagem
+      if (this.op.roda !== false) {
+        c.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 2) { pinca = [vao(), this.fovAlvo]; toque = null; } });
+        c.addEventListener('pointermove', e => { if (!dedos.has(e.pointerId)) return; dedos.set(e.pointerId, [e.clientX, e.clientY]); if (pinca && dedos.size === 2) this.fovAlvo = lim(pinca[1] * pinca[0] / vao(), 35, 100); });
+        const solta = e => { if (!dedos.delete(e.pointerId) || !pinca) return; if (!dedos.size) pinca = null; e.stopImmediatePropagation(); this.arrasta = false; this.vy = this.vp = 0; toque = null; c.classList.remove('arrastando'); };
+        c.addEventListener('pointerup', solta); c.addEventListener('pointercancel', solta);
+      }
       c.addEventListener('pointerdown', e => { if (e.button || e.ctrlKey) return; c.setPointerCapture(e.pointerId); this.arrasta = true; ini = [e.clientX, e.clientY, e.timeStamp]; x = e.clientX; y = e.clientY; tt = e.timeStamp; this.vy = this.vp = 0; c.classList.add('arrastando'); this.op.aoInteragir && this.op.aoInteragir(); });
-      c.addEventListener('pointermove', e => { if (!this.arrasta) return; const k = this.fov / c.clientHeight, dx = (x - e.clientX) * k, dy = (e.clientY - y) * k, dt = Math.max(8, e.timeStamp - tt) / 1000; this.yaw += dx; this.pitch += dy; this.vy = dx / dt * .5; this.vp = dy / dt * .5; x = e.clientX; y = e.clientY; tt = e.timeStamp; });
+      c.addEventListener('pointermove', e => { if (!this.arrasta || pinca) return; const k = this.fov / c.clientHeight, dx = (x - e.clientX) * k, dy = (e.clientY - y) * k, dt = Math.max(8, e.timeStamp - tt) / 1000; this.yaw += dx; this.pitch += dy; this.vy = dx / dt * .5; this.vp = dy / dt * .5; x = e.clientX; y = e.clientY; tt = e.timeStamp; });
       const fim = e => { if (!this.arrasta) return; this.arrasta = false; if (e.timeStamp - tt > 80) this.vy = this.vp = 0; c.classList.remove('arrastando'); };
       const clique = e => { if (!this.arrasta || !this.op.aoDuplo) return; if (Math.hypot(e.clientX - ini[0], e.clientY - ini[1]) > 10 || e.timeStamp - ini[2] > 350) return toque = null;
         if (toque && e.timeStamp - toque[0] < 450 && Math.hypot(e.clientX - toque[1], e.clientY - toque[2]) < 40) { toque = null; const r = c.getBoundingClientRect(); this.op.aoDuplo(e.clientX - r.left, e.clientY - r.top); } else toque = [e.timeStamp, e.clientX, e.clientY]; };

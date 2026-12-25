@@ -84,5 +84,5 @@
   /* VLibras: o mesmo tradutor de Libras do site da prefeitura */
   function vlibras() { const d = document.createElement('div'); d.setAttribute('vw', ''); d.className = 'enabled'; d.innerHTML = '<div vw-access-button class="active"></div><div vw-plugin-wrapper><div class="vw-plugin-top-wrapper"></div></div>'; document.body.append(d); const s = document.createElement('script'); s.src = 'https://vlibras.gov.br/app/vlibras-plugin.js'; s.onload = () => { new window.VLibras.Widget('https://vlibras.gov.br/app'); if (document.readyState === 'complete' && window.onload) window.onload(); }; document.body.append(s); }
 
-  Object.assign(window, { UI: { RAIZ, $, $$, I, avisar, compartilhar, narracao, logo, urlLocal, mini, vlibras, botaoDireito } });
+  Object.assign(window, { UI: { RAIZ, $, $$, I, avisar, compartilhar, narracao, logo, urlLocal, mini, vlibras, botaoDireito, creditos } });
 })();
