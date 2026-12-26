@@ -184,7 +184,8 @@
   addEventListener('popstate', () => { const [l, p] = daUrl(); mostrar(l, p, { historico: null }); });
 
   const daUrl = () => achar(location.pathname.replace(/index\.html$/, '').split('/').filter(Boolean).pop(), new URLSearchParams(location.search).get('ponto'));
-  if (!editar) setTimeout(() => { try { if (local.tour3dvista || localStorage.vvDuplo) return; localStorage.vvDuplo = 1; avisar(`Dê dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} na direção para onde quer andar.${cel() ? ' Use dois dedos para aproximar.' : ''}`); } catch (e) {} }, 3500);
+  const dica = () => setTimeout(() => { try { if (local.tour3dvista || localStorage.vvDuplo) return; localStorage.vvDuplo = 1; avisar(`Dê dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} na direção para onde quer andar.${cel() ? ' Use dois dedos para aproximar.' : ''}`); } catch (e) {} }, 3500);
+  if (!editar) window.Capa ? Capa.noTour(app).then(dica) : dica(); // tela de entrada com as instruções
   Lampejo($('#v3d'), () => naTela && [naTela, local.tour3dvista ? ponte : demo]);
   if (cel()) painel(false); definirGiro(girando); mostrar(...daUrl(), { historico: 'replace' }).then(() => { if (editar) { const s = document.createElement('script'); s.src = RAIZ + 'assets/js/editor.js'; document.body.append(s); app.classList.add('editando'); } }); UI.botaoDireito(document, onde); if (!editar) UI.vlibras();
 })();

@@ -5,18 +5,19 @@
   painel.id = 'editor'; painel.setAttribute('aria-label', 'Editor de setas'); escolha.id = 'escolha'; escolha.popover = 'manual'; escolha.setAttribute('role', 'dialog'); escolha.setAttribute('aria-label', 'Destino da seta'); alvo.id = 'alvo'; alvo.hidden = true;
   $('#app').append(painel, escolha, alvo);
   const todos = VV.locais.flatMap(l => l.pontos), nomesDeHoje = () => Object.fromEntries(todos.map(p => ['n' + p.id, p.nome])); // o "n" mantém a ordem dos pontos
-  const foto = () => JSON.stringify({ ...VV_SETAS, vistas: VV_VISTAS, nomes: nomesDeHoje(), ocultos: VV_OCULTOS, menu: VV_MENU }); // tudo o que se salva: ícones, ângulos de chegada, nomes, o que fica fora do menu e a ordem dele
+  window.VV_BARRA ||= {}; const BARRA = ['info', 'mapa', 'whats', 'insta', 'extras'], daBarra = () => Object.fromEntries(BARRA.filter(k => k in VV_BARRA).map(k => [k, VV_BARRA[k]])); // ícones da barra: só o que foi mudado
+  const foto = () => JSON.stringify({ ...VV_SETAS, vistas: VV_VISTAS, nomes: nomesDeHoje(), ocultos: VV_OCULTOS, menu: VV_MENU, barra: daBarra() }); // tudo o que se salva: ícones, ângulos de chegada, nomes, o que fica fora do menu, a ordem dele e os ícones da barra
   let gravados = nomesDeHoje(); // nomes que estão no projeto; só os mudados são enviados
   const pacote = t => { const d = JSON.parse(t); d.nomes = Object.fromEntries(Object.entries(d.nomes).filter(([k, n]) => n !== gravados[k]).map(([k, n]) => [k.slice(1), n])); return JSON.stringify(d); };
   todos.forEach(p => { VV_SETAS[p.id] ||= []; }); // tour novo: sem isto, abrir uma panorâmica já parecia uma mudança
   let salvo = foto(), servidor = true, passos = [];
   const daqui = () => VV_SETAS[T.ponto.id] || (VV_SETAS[T.ponto.id] = []), nome = id => T.local.pontos.find(p => p.id === id), mudado = () => foto() !== salvo;
-  fetch('/salvar-setas').then(r => r.json()).then(r => { if (!r.editor) throw 0; if (r.versao !== 9) avisar('O editor foi atualizado. Salve, feche a janela do Terminal e abra de novo o Editor de setas.'); }).catch(() => { servidor = false; desenhar(); });
+  fetch('/salvar-setas').then(r => r.json()).then(r => { if (!r.editor) throw 0; if (r.versao !== 10) avisar('O editor foi atualizado. Salve, feche a janela do Terminal e abra de novo o Editor de setas.'); }).catch(() => { servidor = false; desenhar(); });
 
   function desenhar() {
     if (mira && T.ponto.id !== mira.para) sairDaMira(); // trocou de ponto pelo botão Voltar do navegador
     const ss = daqui().filter(s => nome(s[0])), semVolta = T.local.pontos.filter(p => p !== T.ponto && (VV_SETAS[p.id] || []).some(s => s[0] === T.ponto.id) && !ss.some(s => s[0] === p.id));
-    painel.innerHTML = `${window.RETOQUES ? RETOQUES.abas('setas') : ''}<label class="ed-nome"><span>Nome desta panorâmica</span><input type="text" data-nome maxlength="60" value="${T.ponto.nome}" autocomplete="off" spellcheck="true" lang="pt-BR"></label><label class="ed-menu"><input type="checkbox" data-no-menu ${oculto(T.ponto) ? '' : 'checked'}><span>Mostrar no menu</span></label>${oculto(T.ponto) ? `<p class="ed-oculta">${chegam(T.ponto) ? 'Fora do menu. Abre pelas setas e pelo mapa.' : 'Fora do menu, e nenhuma seta leva até aqui: só abre pelo mapa.'}</p>` : ''}<h2>Editor de setas</h2><p>Clique na imagem para criar uma seta, ou clique numa seta para mudar o destino, a posição inicial, o ícone, ou excluir. Arraste para mover. No menu à esquerda, arraste para mudar a ordem ou o grupo, use o olho para mostrar ou ocultar e o lápis para renomear ou excluir um grupo.</p>
+    painel.innerHTML = `${window.RETOQUES ? RETOQUES.abas('setas') : ''}<label class="ed-nome"><span>Nome desta panorâmica</span><input type="text" data-nome maxlength="60" value="${T.ponto.nome}" autocomplete="off" spellcheck="true" lang="pt-BR"></label><label class="ed-menu"><input type="checkbox" data-no-menu ${oculto(T.ponto) ? '' : 'checked'}><span>Mostrar no menu</span></label>${oculto(T.ponto) ? `<p class="ed-oculta">${chegam(T.ponto) ? 'Fora do menu. Abre pelas setas e pelo mapa.' : 'Fora do menu, e nenhuma seta leva até aqui: só abre pelo mapa.'}</p>` : ''}<h2>Editor de setas</h2><p>Clique na imagem para criar uma seta, ou clique numa seta para mudar o destino, a posição inicial, o ícone, ou excluir. Arraste para mover. No menu à esquerda, arraste para mudar a ordem ou o grupo, use o olho para mostrar ou ocultar e o lápis para renomear ou excluir um grupo.</p>${window.Capa ? '<button class="bt ed-icones-bt" data-icones>Ícones e contatos</button>' : ''}
       <h3>Setas em <span data-eco>${T.ponto.nome}</span></h3>${ss.length ? `<ul>${ss.map(s => `<li><button data-ver="${daqui().indexOf(s)}" title="Mostrar na imagem"><img src="${mini(s[0])}" alt=""><span>${nome(s[0]).nome}</span></button><button class="ed-ir" data-ir="${s[0]}">Ir até lá</button></li>`).join('')}</ul>` : '<p>Nenhuma seta aqui ainda.</p>'}
       ${semVolta.length ? `<div class="ed-falta"><h3>Talvez falte a volta para</h3><p>${semVolta.map(p => p.nome).join(', ')}</p></div>` : ''}
       <h3>Posição inicial pelo menu</h3><p>${VV_VISTAS[T.ponto.id] ? 'Escolhido por você.' : 'Automático.'} Gire a imagem até a vista que a pessoa deve ver e clique em Usar esta posição.</p>
@@ -182,6 +183,41 @@
     escolha.style.left = Math.max(8, Math.min(innerWidth - margem - r.width, x + folga + r.width > innerWidth - margem ? x - r.width - folga : x + folga)) + 'px'; escolha.style.top = Math.max(76, Math.min(y - 90, innerHeight - r.height - 8)) + 'px'; escolha.querySelector('button').focus({ preventScroll: true });
   }
 
+  /* Ícones e contatos: liga, desliga e cria ícones da barra e da tela de entrada. Vale para o tour inteiro */
+  function icones() {
+    const d = document.createElement('dialog'), B = VV_BARRA, C = Capa.cadastro(), html = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); let form = null, mexeu = false; // form: [posição ou -1, nome, link, desenho]
+    d.id = 'ed-icones'; d.className = 'janela'; d.setAttribute('aria-labelledby', 'ei-t'); document.body.append(d);
+    const antes = () => { if (!mexeu) { guardar(); mexeu = true; } }, mostra = () => { const c = Capa.contatos(); d.querySelector('.ei-mostra').innerHTML = Capa.botoes(c, true); };
+    const campo = (k, n, ic, exemplo, doCadastro) => { const c = Capa.contatos()[k]; return `<li><label><input type="checkbox" data-liga="${k}" ${c ? 'checked' : ''}>${ic}<span>${n}</span></label><input type="text" data-valor="${k}" aria-label="${n}" value="${html(B[k] && B[k][1] || '')}" placeholder="${html(doCadastro || exemplo)}" maxlength="120" autocomplete="off" spellcheck="false"><small data-falta="${k}"></small></li>`; };
+    function montar() {
+      const xs = B.extras || [];
+      d.innerHTML = `<div class="janela-topo"><h2 id="ei-t">Ícones e contatos</h2><button class="bt-ic" data-f aria-label="Fechar">${I.fechar}</button></div><p>Aparecem na barra do tour e na tela de início. Valem para o tour inteiro.</p><div class="ei-mostra" aria-hidden="true"></div>
+        <ul><li><label><input type="checkbox" data-chave="info" ${B.info === false ? '' : 'checked'}>${I.info}<span>Informações (volta à tela de início)</span></label></li>${campo('whats', 'WhatsApp', I.whats, 'Exemplo: (27) 99999-9999', C.whatsapp)}${campo('insta', 'Instagram', I.insta, 'Exemplo: @nomedocliente', C.instagram)}
+        <li><label><input type="checkbox" data-chave="mapa" ${B.mapa === false || !C.endereco ? '' : 'checked'} ${C.endereco ? '' : 'disabled'}>${I.mapa}<span>Localização${C.endereco ? '' : ' (preencha o endereço em Dados do cliente)'}</span></label></li>
+        ${xs.map((x, i) => `<li><label><input type="checkbox" data-extra="${i}" ${x[3] ? 'checked' : ''}>${Capa.desenho(x[2])}<span>${html(x[0])}</span></label><button class="bt" data-editar="${i}">Editar</button><button class="bt ed-apagar" data-tirar="${i}">Excluir</button></li>`).join('')}</ul>
+        ${form ? `<form class="ei-novo" novalidate><label>Nome<input type="text" name="nome" maxlength="30" value="${html(form[1])}" placeholder="Exemplo: Cardápio" autocomplete="off"></label><label>Link<input type="url" name="link" maxlength="500" value="${html(form[2])}" placeholder="Cole aqui o endereço da página" autocomplete="off"></label>
+          <fieldset><legend>Desenho do ícone</legend>${[...Object.keys(Capa.ICONES), ...(Capa.ICONES[form[3]] ? [] : [form[3]])].map(k => { const n = Capa.ICONES[k] ? Capa.ICONES[k][0] : 'Desenhado pela IA'; return `<label title="${n}"><input type="radio" name="desenho" value="${k}" aria-label="${n}" ${k === form[3] ? 'checked' : ''}>${Capa.desenho(k)}</label>`; }).join('')}</fieldset><small role="alert"></small><div class="ei-pe"><button class="bt bt-azul">${form[0] < 0 ? 'Adicionar ícone' : 'Guardar'}</button><button type="button" class="bt" data-cancela>Cancelar</button></div></form>` : `<div class="ei-pe">${xs.length < 6 ? '<button class="bt" data-novo>Criar outro ícone</button>' : ''}<button class="bt bt-amarelo" data-f>Pronto</button></div>`}`;
+      mostra(); if (form) d.querySelector('[name=nome]').focus();
+    }
+    const par = (k, liga, v) => { antes(); if (liga && !v) delete B[k]; else B[k] = [liga, v]; const c = Capa.contatos()[k]; d.querySelector(`[data-falta=${k}]`).textContent = liga && !c ? (k === 'whats' ? 'Digite o número com DDD para o ícone aparecer.' : 'Digite o perfil para o ícone aparecer.') : ''; mostra(); };
+    d.addEventListener('input', e => { const k = e.target.dataset.valor; if (!k) return; const v = e.target.value.replace(/["\\<>]/g, '').trim(), c = d.querySelector(`[data-liga=${k}]`); if (v) c.checked = true; par(k, c.checked, v); });
+    d.addEventListener('change', e => { const D = e.target.dataset, on = e.target.checked;
+      if (D.liga) { const v = d.querySelector(`[data-valor=${D.liga}]`); par(D.liga, on, v.value.replace(/["\\<>]/g, '').trim()); if (on && !Capa.contatos()[D.liga]) v.focus(); }
+      else if (D.chave) { antes(); if (on) delete B[D.chave]; else B[D.chave] = false; mostra(); }
+      else if (D.extra) { antes(); B.extras[D.extra] = [...B.extras[D.extra].slice(0, 3), on]; mostra(); } });
+    d.addEventListener('submit', e => { e.preventDefault(); const f = e.target, n = f.nome.value.replace(/["\\<>]/g, '').replace(/\s+/g, ' ').trim(), erro = f.querySelector('small'); let u = f.link.value.trim();
+      if (!n) { erro.textContent = 'Escreva o nome do ícone.'; return f.nome.focus(); }
+      if (/^[^\s@/:]+@[^\s@/]+\.[^\s@/]+$/.test(u)) u = 'mailto:' + u; else if (/^\+?[\d\s().-]{8,}$/.test(u)) u = 'tel:' + u.replace(/[^\d+]/g, ''); else if (u && !/^(https?:|mailto:|tel:)/i.test(u)) u = 'https://' + u;
+      if (!/^(https?:\/\/[^\s"'<>\\/]+\.[^\s"'<>\\]+|mailto:[^\s"'<>\\]+@[^\s"'<>\\]+|tel:\+?\d{8,})$/i.test(u)) { erro.textContent = 'Confira o link. Exemplo: www.site.com.br/cardapio'; return f.link.focus(); }
+      antes(); const xs = B.extras ||= []; form[0] < 0 ? xs.push([n, u, f.desenho.value, true]) : xs[form[0]] = [n, u, f.desenho.value, xs[form[0]][3]]; form = null; montar(); });
+    d.addEventListener('click', e => { if (e.target === d) return d.close(); const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
+      if ('f' in D) d.close(); else if ('novo' in D) { form = [-1, '', '', 'cardapio']; montar(); } else if ('cancela' in D) { form = null; montar(); }
+      else if (D.editar) { form = [+D.editar, ...B.extras[D.editar].slice(0, 3)]; montar(); }
+      else if (D.tirar) { antes(); B.extras.splice(D.tirar, 1); if (!B.extras.length) delete B.extras; form = null; montar(); } });
+    d.addEventListener('close', () => { d.remove(); desenhar(); if (mudado() && mexeu) avisar('Clique em Salvar no projeto para guardar os ícones.'); });
+    montar(); d.showModal();
+  }
+
   let desce; tela.addEventListener('pointerdown', e => { desce = e.button || e.ctrlKey ? null : [e.clientX, e.clientY, escolha.matches(':popover-open')]; fechar(); });
   tela.addEventListener('pointerup', e => { if ($('#app').classList.contains('retocando') || mira && !mira.volta || !desce || desce[2] || Math.hypot(e.clientX - desce[0], e.clientY - desce[1]) > 4) return; const r = tela.getBoundingClientRect(), d = T.demo.direcao(e.clientX - r.left, e.clientY - r.top), um = v => Math.round(v * 10) / 10;
     if (mira) return colocarVolta({ yaw: um(d.yaw), pitch: um(d.pitch) });
@@ -190,12 +226,13 @@
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (leva) largar(false); else if (mira) voltarDaMira(); else fechar(); });
 
   painel.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const D = b.dataset; fechar();
-    if (D.ver) { const s = daqui()[D.ver]; T.demo.yaw = s[1]; T.demo.pitch = Math.max(-50, Math.min(50, s[2])); T.demo.desenhar(); ajustar(s); }
+    if ('icones' in D) icones();
+    else if (D.ver) { const s = daqui()[D.ver]; T.demo.yaw = s[1]; T.demo.pitch = Math.max(-50, Math.min(50, s[2])); T.demo.desenhar(); ajustar(s); }
     else if (D.ir) T.mostrar(T.local, nome(D.ir), { vista: T.chegada(nome(D.ir), T.ponto.id) }); // chega como quem clica no ícone
     else if ('vista' in D) { guardar(); VV_VISTAS[T.ponto.id] = agora(); desenhar(); avisar('É assim que a pessoa vai chegar pelo menu. Clique em Salvar no projeto.'); }
     else if ('verVista' in D) T.mostrar(T.local, T.ponto, { historico: null });
     else if ('semVista' in D) { guardar(); delete VV_VISTAS[T.ponto.id]; desenhar(); }
-    else if ('desfazer' in D) { const { vistas, nomes, ocultos, menu: ordemAntes, ...v } = JSON.parse(passos.pop()); VV_OCULTOS.splice(0, Infinity, ...ocultos); Object.keys(VV_MENU).forEach(k => delete VV_MENU[k]); Object.assign(VV_MENU, ordemAntes); VV.locais.forEach(T.arrumar); T.refazerMenu(); todos.forEach(p => { if (p.nome !== nomes['n' + p.id]) T.renomear(p, nomes['n' + p.id]); }); for (const [o, n] of [[VV_SETAS, v], [VV_VISTAS, vistas]]) { Object.keys(o).forEach(k => delete o[k]); Object.assign(o, n); } mudou(); }
+    else if ('desfazer' in D) { const { vistas, nomes, ocultos, menu: ordemAntes, barra: barraAntes, ...v } = JSON.parse(passos.pop()); Object.keys(VV_BARRA).forEach(k => delete VV_BARRA[k]); Object.assign(VV_BARRA, barraAntes); VV_OCULTOS.splice(0, Infinity, ...ocultos); Object.keys(VV_MENU).forEach(k => delete VV_MENU[k]); Object.assign(VV_MENU, ordemAntes); VV.locais.forEach(T.arrumar); T.refazerMenu(); todos.forEach(p => { if (p.nome !== nomes['n' + p.id]) T.renomear(p, nomes['n' + p.id]); }); for (const [o, n] of [[VV_SETAS, v], [VV_VISTAS, vistas]]) { Object.keys(o).forEach(k => delete o[k]); Object.assign(o, n); } mudou(); }
     else if ('copiar' in D) { try { await navigator.clipboard.writeText(foto()); avisar('Setas copiadas. Cole na conversa com o Claude.'); } catch (x) { avisar('Não foi possível copiar.'); } }
     else if ('salvar' in D) { const t = foto(); b.disabled = true;
       try { const r = await fetch('/salvar-setas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: pacote(t) }), j = await r.json(); if (!r.ok) throw new Error(j.erro); salvo = t; gravados = JSON.parse(t).nomes; avisar('Salvo no projeto. O tour já está atualizado.'); }
