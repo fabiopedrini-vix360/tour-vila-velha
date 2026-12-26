@@ -4,6 +4,18 @@
   const editar = new URLSearchParams(location.search).has('editar') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname); // editor de setas, só no computador de quem monta
   if (editar) VV.locais.forEach(l => l.tour3dvista = '');
   window.VV_VISTAS ||= {}; // ângulos de chegada escolhidos no editor
+  window.VV_OCULTOS ||= []; // panorâmicas fora do menu: continuam abrindo pelas setas, pelo mapa e pelo link
+  // menu mudado no editor: { local: [[grupo, [ids]], ...] }, com os grupos que a pessoa criou, renomeou ou excluiu. Panorâmica nova, que não está na lista, entra no grupo de mesmo nome ou no último
+  window.VV_MENU ||= {};
+  VV.locais.forEach(l => { l.original = l.grupos.map(g => [g.nome, [...g.pontos]]); });
+  function arrumar(l) {
+    const m = VV_MENU[l.slug]; let base = l.original;
+    if (m && m.length) { const pos = new Set(m.flatMap(g => g[1])), por = Object.fromEntries(l.original.flatMap(g => g[1]).map(p => [p.id, p])); base = m.map(([n, ids]) => [n, ids.map(i => por[i]).filter(Boolean)]); l.original.forEach(([n, ps]) => (base.find(g => g[0] === n) || base.at(-1))[1].push(...ps.filter(p => !pos.has(p.id)))); }
+    l.grupos = base.map(([nome, ps]) => ({ nome, pontos: ps.slice() })); l.grupos.forEach(g => g.pontos.forEach(p => p.grupo = g.nome)); l.pontos = l.grupos.flatMap(g => g.pontos);
+  }
+  VV.locais.forEach(arrumar);
+  const visivel = p => editar || !VV_OCULTOS.includes(p.id);
+  const abertos = new Set(); // grupos do menu abertos agora
   let local, ponto, naTela = null, girando = !lento && !editar, demo, ponte;
   const tela = matchMedia('(max-width: 760px), (max-height: 500px)'), cel = () => tela.matches && !editar; // celular em pé ou deitado: usa os estilos ".cel" de tour.css
 
@@ -47,7 +59,7 @@
     const giro = volta[1] + 180, outros = (VV_SETAS[q.id] || []).filter(s => s[0] !== de && natural(s[0], q.id) === 'andar'), frente = outros.filter(s => Math.abs(curva(s[1], giro)) < (outros.length > 1 ? 60 : 120)).sort((a, b) => Math.abs(curva(a[1], giro)) - Math.abs(curva(b[1], giro)))[0], g = frente ? subida(q.id, frente[0]) : 0;
     return g ? [frente[1], entre(-4 + g * 1.6, -22, 14), 82] : [giro, -4, 82];
   }
-  const mapa = MiniMapa(app, p => mostrar(local, p), on => { $('#b-mapa').setAttribute('aria-pressed', on); if (on && naTela && demo && !local.tour3dvista) radar(); }), radar = () => { const c = $('#v360'); mapa.olhar(demo.yaw, demo.fov, c.clientWidth / c.clientHeight); };
+  const mapa = MiniMapa(app, p => window.EDITOR && EDITOR.pegar(p) || mostrar(local, p), on => { $('#b-mapa').setAttribute('aria-pressed', on); if (on && naTela && demo && !local.tour3dvista) radar(); }), radar = () => { const c = $('#v360'); mapa.olhar(demo.yaw, demo.fov, c.clientWidth / c.clientHeight); };
   // a tela em pé mostra pouco dos lados, e a deitada mostra pouco em altura: ajusta o zoom de chegada ao formato
   const enquadrar = ([y, p, z = 82]) => { const c = $('#v360'), f = c.clientWidth / c.clientHeight; return [y, p, !cel() ? z : f < .85 ? Math.min(100, z + 14) : f > 1.7 ? z - 12 : z]; };
   let relCarga; const carga = on => { clearTimeout(relCarga); if (on) relCarga = setTimeout(() => $('#carga').hidden = false, 250); else $('#carga').hidden = true; };
@@ -55,7 +67,7 @@
   async function mostrar(l, p, { historico = 'push', do3dvista = false, vista = chegada(p) } = {}) {
     const mudouLocal = l !== local; local = l; ponto = p; naTela = null; limparSetas();
     if (mudouLocal) { narracao.parar(); montarLocal(); }
-    marcarPonto(); mapa.ponto(l, p); document.title = `${p.nome} | ${l.nome} em 360°`;
+    abrirGrupo(p.grupo, true); marcarPonto(); mapa.ponto(l, p); document.title = `${p.nome} | ${l.nome} em 360°`;
     if (historico) history[historico + 'State']({ l: l.slug, p: p.slug }, '', urlLocal(l, p === l.pontos[0] && !editar ? null : p) + (editar ? '&editar=1' : ''));
     if (do3dvista) return montarSetas();
     if (l.tour3dvista) {
@@ -90,9 +102,9 @@
   }
   /* ---------- Andar: clique na seta, ou dois cliques (dois toques) na direção desejada ---------- */
   let andando = false;
-  async function seguir(s, q) {
+  async function seguir(s, q, alvo = [s[1], s[2]]) { // alvo: direção em que a imagem aproxima: a seta, ou o lugar dos dois cliques
     if (andando) return; andando = true; const de = ponto, vista = chegada(q, de.id);
-    try { if (demo && !local.tour3dvista && !lento && natural(q.id) === 'andar') { new Image().src = `${RAIZ}demo-panoramas/${q.id}.jpg`; await demo.avancar(s[1]); } if (ponto === de) await mostrar(local, q, { vista }); }
+    try { if (demo && !local.tour3dvista && !lento) { new Image().src = `${RAIZ}demo-panoramas/${q.id}.jpg`; await demo.avancar(...alvo); } if (ponto === de) await mostrar(local, q, { vista }); }
     finally { andando = false; }
   }
   function andarPara(x, y) {
@@ -100,7 +112,7 @@
     const longe = s => { if (natural(s[0]) === 'andar') return Math.abs(curva(s[1], d.yaw)) / 40; // no chão só importa o lado; drone e pino precisam estar perto do lugar clicado
       return Math.acos(entre(Math.sin(s[2] * r) * Math.sin(d.pitch * r) + Math.cos(s[2] * r) * Math.cos(d.pitch * r) * Math.cos((s[1] - d.yaw) * r), -1, 1)) / r / 22; };
     const m = (VV_SETAS[ponto.id] || []).map(s => [longe(s), s, local.pontos.find(p => p.id === s[0])]).filter(c => c[2] && c[0] <= 1).sort((a, b) => a[0] - b[0])[0];
-    m ? seguir(m[1], m[2]) : avisar('Não há caminho nessa direção.');
+    m ? seguir(m[1], m[2], [d.yaw, d.pitch]) : avisar('Não há caminho nessa direção.');
   }
   // ajustes opcionais de cada seta, feitos no editor: tamanho (1 = normal), giro e inclinação em graus
   function estilo(a, s) { a.style.setProperty('--tam', s[3] ?? 1); a.style.setProperty('--giro', (s[4] || 0) + 'deg'); a.style.setProperty('--incl', (s[5] || 0) + 'deg'); a.style.setProperty('--lado', (s[7] || 0) + 'deg'); }
@@ -114,31 +126,38 @@
     a.addEventListener('pointermove', e => { if (!a.pega || Math.hypot(e.clientX - a.pega[0], e.clientY - a.pega[1]) < 4 && !a.movida) return; if (!a.movida && window.EDITOR) { EDITOR.guardar(); EDITOR.fechar(); } a.movida = true; const r = $('#v360').getBoundingClientRect(), d = demo.direcao(e.clientX - r.left, e.clientY - r.top); s[1] = Math.round(d.yaw * 10) / 10; s[2] = Math.round(d.pitch * 10) / 10; posicionar(); });
     a.addEventListener('pointerup', () => { a.pega = null; if (a.movida && window.EDITOR) EDITOR.desenhar(); });
   }
-  if (editar) { window.TOUR = { renomear(p, n) { p.nome = p.nome3dvista = n; const s = $(`#pontos a[data-p="${p.slug}"] > span`); if (s) s.textContent = n; if (p === ponto) { $('.agora b').textContent = n; document.title = `${n} | ${local.nome} em 360°`; } }, get local() { return local; }, get ponto() { return ponto; }, get demo() { return demo; }, mostrar, montarSetas, natural, chegada, deFrente, definirGiro: on => definirGiro(on), icone: s => (setas.find(x => x[1] === s) || [])[0], estilo: s => { const a = TOUR.icone(s); if (a) estilo(a, s); } }; }
+  if (editar) { window.TOUR = { arrumar, abertos, abrirGrupo, refazerMenu() { const c = $('#pontos'), y = c.scrollTop; montarMenu(); marcarPonto(); c.scrollTop = y; }, renomear(p, n) { p.nome = p.nome3dvista = n; const s = $(`#pontos a[data-p="${p.slug}"] > span`); if (s) s.textContent = n; if (p === ponto) { $('.agora b').textContent = n; document.title = `${n} | ${local.nome} em 360°`; } }, get local() { return local; }, get ponto() { return ponto; }, get demo() { return demo; }, mostrar, montarSetas, natural, chegada, deFrente, definirGiro: on => definirGiro(on), icone: s => (setas.find(x => x[1] === s) || [])[0], estilo: s => { const a = TOUR.icone(s); if (a) estilo(a, s); } }; }
 
+  function montarMenu() {
+    $('#pontos').innerHTML = local.grupos.map(g => ({ nome: g.nome, pontos: g.pontos.filter(visivel) })).filter(g => editar || g.pontos.length).map(g => `<section data-g="${g.nome}">${g.nome || editar ? `<h2><button class="grupo"><span>${g.nome || 'Grupo sem nome'}</span><small aria-label="${g.pontos.length} ${g.pontos.length === 1 ? 'ponto' : 'pontos'}">${g.pontos.length}</small>${I.dir}</button>${editar ? '<button class="lapis"></button>' : ''}</h2>` : ''}<ul>${g.pontos.map(p => `<li><a href="${urlLocal(local, p)}" data-p="${p.slug}"><img src="${mini(p.id)}" alt="" loading="lazy"><span>${p.nome}</span></a>${editar ? `<button class="olho" data-olho="${p.id}"></button>` : ''}</li>`).join('')}</ul></section>`).join('');
+    pintarGrupos(); if (window.EDITOR) EDITOR.olhos();
+  }
+  /* Grupos que abrem e fecham. No tour fica um aberto por vez, o da panorâmica atual; local com poucas panorâmicas começa com todos abertos. No editor cada grupo abre e fecha sozinho, para dar para arrastar de um para outro */
+  const curto = () => local.pontos.filter(visivel).length <= 8;
+  function pintarGrupos() { $$('#pontos section').forEach(s => { const on = !s.dataset.g && !editar || abertos.has(s.dataset.g), b = s.querySelector('.grupo'); s.classList.toggle('fechado', !on); if (b) b.setAttribute('aria-expanded', on); }); }
+  function abrirGrupo(n, on) { if (on && !editar && !curto()) abertos.clear(); on ? abertos.add(n) : abertos.delete(n); pintarGrupos(); }
   function montarLocal() {
     $('.painel h1').textContent = local.nome; app.classList.toggle('com-3dvista', !!local.tour3dvista); $('.locais-bt span').textContent = local.nome;
     $$('.locais a').forEach(a => a.dataset.l === local.slug ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    $('#pontos').innerHTML = local.grupos.map(g => `<section>${g.nome ? `<h2>${g.nome}</h2>` : ''}<ul>${g.pontos.map(p => `<li><a href="${urlLocal(local, p)}" data-p="${p.slug}"><img src="${mini(p.id)}" alt="" loading="lazy"><span>${p.nome}</span></a></li>`).join('')}</ul></section>`).join('');
-    $('#pontos').scrollTop = 0;
+    abertos.clear(); if (curto()) local.grupos.forEach(g => abertos.add(g.nome)); montarMenu(); $('#pontos').scrollTop = 0;
     $('#ficha').innerHTML = `<button class="bt-ic" id="f-fechar" aria-label="Fechar">${I.fechar}</button><img src="${mini(local.capa)}" alt=""><div><h2>${local.nome}</h2>${VV.textoProvisorio ? '<p class="provisorio">Texto provisório, a validar pela Secretaria de Comunicação.</p>' : ''}${local.texto.map(t => `<p>${t}</p>`).join('')}<a class="bt bt-azul" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(local.nome + ', Vila Velha, ES')}">${I.mapa}<span>Como chegar</span></a><button class="bt so-cel cred-bt" id="f-cred">Tour virtual por VIX360</button></div>`;
     $('#f-cred').onclick = e => UI.creditos(innerWidth / 2 - 165, innerHeight / 2 - 130, onde());
     $('#f-fechar').onclick = () => { ficha(false); (cel() ? $('#b-lista') : $('#b-info')).focus(); };
   }
   function marcarPonto() {
-    $$('#pontos a').forEach(a => { const s = a.dataset.p === ponto.slug; s ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); if (s) { const c = $('#pontos'), r = a.getBoundingClientRect(), k = c.getBoundingClientRect(); if (r.top < k.top || r.bottom > k.bottom) c.scrollTop += r.top - k.top - k.height / 2; } });
-    const i = local.pontos.indexOf(ponto), n = local.pontos.length; $('.agora b').textContent = ponto.nome; $('.agora span').textContent = `${i + 1} de ${n}`;
+    $$('#pontos a').forEach(a => { const s = a.dataset.p === ponto.slug; if (s) $$('#pontos section').forEach(x => x.classList.toggle('atual', x.contains(a))); s ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); if (s) { const c = $('#pontos'), r = a.getBoundingClientRect(), k = c.getBoundingClientRect(); if (r.height && (r.top < k.top || r.bottom > k.bottom)) c.scrollTop += r.top - k.top - k.height / 2; } });
+    const ps = local.pontos.filter(visivel), i = ps.indexOf(ponto); $('.agora b').textContent = ponto.nome; $('.agora span').textContent = i < 0 ? local.nome : `${i + 1} de ${ps.length}`;
     const [vl, vp] = vizinho(1), a = $('#b-prox'), b = $('#b-ant'), [bl, bp] = vizinho(-1);
     a.innerHTML = vl === local ? I.dir : `<span>${vl.nome}</span>${I.dir}`; a.classList.toggle('outro', vl !== local);
     a.setAttribute('aria-label', vl === local ? 'Próximo ponto: ' + vp.nome : 'Ir para ' + vl.nome); a.title = a.getAttribute('aria-label'); b.setAttribute('aria-label', bl === local ? 'Ponto anterior: ' + bp.nome : 'Voltar para ' + bl.nome); b.title = b.getAttribute('aria-label');
   }
-  function vizinho(d) { const i = local.pontos.indexOf(ponto) + d; if (local.pontos[i]) return [local, local.pontos[i]]; const l = prontos[(prontos.indexOf(local) + d + prontos.length) % prontos.length]; return [l, d > 0 ? l.pontos[0] : l.pontos.at(-1)]; }
+  function vizinho(d) { const ps = local.pontos; for (let i = ps.indexOf(ponto) + d; ps[i]; i += d) if (visivel(ps[i])) return [local, ps[i]]; const l = prontos[(prontos.indexOf(local) + d + prontos.length) % prontos.length], v = l.pontos.filter(visivel); return [l, d > 0 ? v[0] : v.at(-1)]; }
 
   /* ---------- Controles ---------- */
   const definirGiro = on => { girando = on; if (local && local.tour3dvista) ponte && ponte.girar(on); else if (demo) demo.girar(on); $('#b-girar').setAttribute('aria-pressed', on); };
   const veu = () => { const on = cel() && (!$('#painel').hidden || !$('#ficha').hidden || $('.locais').classList.contains('aberto')); $('#veu').hidden = !on; const a = $('#aviso'); if (on && a && a.matches(':popover-open')) a.hidePopover(); };
   const ficha = on => { $('#ficha').hidden = !on; $('#b-info').setAttribute('aria-expanded', on); if (on && cel()) painel(false); veu(); };
-  const painel = on => { $('#painel').hidden = !on; $('#b-abrir').hidden = on; $('#b-lista').setAttribute('aria-expanded', on); app.classList.toggle('sem-painel', !on); if (on && cel()) { ficha(false); locais(false); marcarPonto(); } veu(); };
+  const painel = on => { $('#painel').hidden = !on; $('#b-abrir').hidden = on; $('#b-lista').setAttribute('aria-expanded', on); app.classList.toggle('sem-painel', !on); if (on && cel()) { ficha(false); locais(false); if (ponto) { abrirGrupo(ponto.grupo, true); marcarPonto(); } } veu(); };
   const locais = on => { $('.locais').classList.toggle('aberto', on); $('.locais-bt').setAttribute('aria-expanded', on); if (on && cel()) { painel(false); ficha(false); } veu(); };
   const recolher = () => { painel(false); ficha(false); locais(false); }; // fecha as gavetas do celular
   const formato = () => { app.classList.toggle('cel', cel()); app.classList.toggle('deitado', cel() && innerWidth > innerHeight); };
@@ -153,7 +172,7 @@
   const simples = e => !(e.metaKey || e.ctrlKey || e.shiftKey || e.button);
   $('.locais').addEventListener('click', e => { const a = e.target.closest('a'); if (a && simples(e)) { e.preventDefault(); locais(false); a.blur(); if (a.dataset.l !== local.slug) mostrar(...achar(a.dataset.l)); } });
   $('.locais-bt').onclick = () => locais(!$('.locais').classList.contains('aberto'));
-  $('#pontos').addEventListener('click', e => { const a = e.target.closest('a'); if (a && simples(e)) { e.preventDefault(); if (cel()) recolher(); mostrar(...achar(local.slug, a.dataset.p)); } });
+  $('#pontos').addEventListener('click', e => { const g = e.target.closest('.grupo'), a = e.target.closest('a'); if (g) { const s = g.closest('section'), c = $('#pontos'); abrirGrupo(s.dataset.g, s.classList.contains('fechado')); const r = s.getBoundingClientRect(), k = c.getBoundingClientRect(); /* mostra o grupo aberto sem tirar o título da vista */ if (r.top < k.top || r.bottom > k.bottom) c.scrollTop += Math.min(r.top - k.top, Math.max(0, r.bottom - k.bottom) || r.top - k.top); return; } if (a && simples(e)) { e.preventDefault(); if (cel()) recolher(); mostrar(...achar(local.slug, a.dataset.p)); } });
   $('#b-ant').onclick = () => mostrar(...vizinho(-1)); $('#b-prox').onclick = () => mostrar(...vizinho(1));
   $('#b-recolher').onclick = () => { painel(false); (cel() ? $('#b-lista') : $('#b-abrir')).focus(); }; $('#b-abrir').onclick = () => { painel(true); $('#b-recolher').focus(); };
   $('#b-info').onclick = () => ficha($('#ficha').hidden); $('#b-ouvir').onclick = () => narracao.alternar(local); $('#b-comp').onclick = () => compartilhar(local, ponto);
