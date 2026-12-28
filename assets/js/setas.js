@@ -229,6 +229,7 @@ window.VV_VISTAS = {
 window.VV_OCULTOS = [
 ];
 window.VV_MENU = {
+  "convento-da-penha": [["Vista aérea", ["001_0046", "001_0045"]], ["Subida", ["8207", "8195", "8168", "8183", "8156", "8144"]], ["Praça e vistas", ["8096", "8108", "8120", "8132"]], ["Área religiosa", ["8081", "8069", "8045", "8057"]], ["Sala de Exposição", ["7958", "7970", "7985", "7997", "8009", "8021", "8033"]], ["Escadaria", ["7946", "7922", "7934"]], ["Entrada do convento", ["7901", "7757"]], ["Igreja", ["7769", "7781", "7793", "7808"]], ["Corredores", ["7886", "7871", "7859"]], ["Mirantes", ["7835", "7823", "7847"]]]
 };
 window.VV_BARRA = {
 };
