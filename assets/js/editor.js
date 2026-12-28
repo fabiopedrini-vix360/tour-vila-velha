@@ -12,7 +12,7 @@
   todos.forEach(p => { VV_SETAS[p.id] ||= []; }); // tour novo: sem isto, abrir uma panorâmica já parecia uma mudança
   let salvo = foto(), servidor = true, passos = [];
   const daqui = () => VV_SETAS[T.ponto.id] || (VV_SETAS[T.ponto.id] = []), nome = id => T.local.pontos.find(p => p.id === id), mudado = () => foto() !== salvo;
-  fetch('/salvar-setas').then(r => r.json()).then(r => { if (!r.editor) throw 0; if (r.versao !== 10) avisar('O editor foi atualizado. Salve, feche a janela do Terminal e abra de novo o Editor de setas.'); }).catch(() => { servidor = false; desenhar(); });
+  fetch('/salvar-setas').then(r => r.json()).then(r => { if (!r.editor) throw 0; if (r.versao !== 14) avisar('O editor foi atualizado. Salve, feche a janela do Terminal e abra de novo o Editor de setas.'); }).catch(() => { servidor = false; desenhar(); });
 
   function desenhar() {
     if (mira && T.ponto.id !== mira.para) sairDaMira(); // trocou de ponto pelo botão Voltar do navegador

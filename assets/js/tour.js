@@ -1,5 +1,5 @@
 (function () {
-  const { $, $$, I, RAIZ, mini, urlLocal, compartilhar, logo, narracao, avisar } = UI;
+  const { $, $$, I, RAIZ, mini, urlLocal, compartilhar, logo, narracao, trilha, avisar } = UI;
   const app = $('#app'), prontos = VV.locais.filter(l => l.pontos.length), lento = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const editar = new URLSearchParams(location.search).has('editar') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname); // editor de setas, só no computador de quem monta
   if (editar) VV.locais.forEach(l => l.tour3dvista = '');
@@ -67,7 +67,7 @@
   async function mostrar(l, p, { historico = 'push', do3dvista = false, vista = chegada(p) } = {}) {
     const mudouLocal = l !== local; local = l; ponto = p; naTela = null; limparSetas();
     if (mudouLocal) { narracao.parar(); montarLocal(); }
-    abrirGrupo(p.grupo, true); marcarPonto(); mapa.ponto(l, p); document.title = `${p.nome} | ${l.nome} em 360°`;
+    trilha.chegou(l, p); abrirGrupo(p.grupo, true); marcarPonto(); mapa.ponto(l, p); document.title = `${p.nome} | ${l.nome} em 360°`;
     if (historico) history[historico + 'State']({ l: l.slug, p: p.slug }, '', urlLocal(l, p === l.pontos[0] && !editar ? null : p) + (editar ? '&editar=1' : ''));
     if (do3dvista) return montarSetas();
     if (l.tour3dvista) {
@@ -167,7 +167,13 @@
   // puxar a gaveta para baixo fecha
   { const t = $('.painel-topo'); let y0 = null; t.addEventListener('pointerdown', e => y0 = cel() && !app.classList.contains('deitado') ? e.clientY : null); addEventListener('pointerup', e => { if (y0 !== null && e.clientY - y0 > 40) recolher(); y0 = null; }); t.addEventListener('pointercancel', () => y0 = null); }
   const menus = on => { app.classList.toggle('limpo', !on); $('#b-mostrar').hidden = on; (on ? $('#b-limpar') : $('#b-mostrar')).focus(); };
-  narracao.aoMudar = () => { $('#b-ouvir').innerHTML = narracao.tocando ? I.parar + '<span>Parar</span>' : I.som + '<span>Ouvir</span>'; $('#b-ouvir').setAttribute('aria-pressed', narracao.tocando); }; narracao.aoMudar();
+  narracao.aoMudar = trilha.aoMudar = () => { // botão "Ouvir" do painel e, onde há narração por setor, o botão de som na barra
+    const setor = trilha.tem, on = (setor ? trilha : narracao).tocando, b = $('#b-ouvir'), s = $('#b-som');
+    b.innerHTML = on ? (setor ? I.pausar + '<span>Pausar</span>' : I.parar + '<span>Parar</span>') : I.som + '<span>Ouvir</span>'; b.setAttribute('aria-pressed', on);
+    if (s) { const n = trilha.ligado ? 'Desligar narração' : 'Ligar narração'; s.hidden = !setor; s.innerHTML = trilha.ligado ? I.som : I.mudo; s.setAttribute('aria-label', n); s.dataset.dica = n; }
+  };
+  function botaoSom() { let g = $('.contatos-tour'); if (!g) { g = document.createElement('div'); g.className = 'contatos-tour'; $('.ferramentas').prepend(g); } const b = document.createElement('button'); b.className = 'bt-doca'; b.id = 'b-som'; b.onclick = () => trilha.som(); const i = $('#b-inicio', g); i ? i.after(b) : g.prepend(b); narracao.aoMudar(); }
+  narracao.aoMudar();
 
   const simples = e => !(e.metaKey || e.ctrlKey || e.shiftKey || e.button);
   $('.locais').addEventListener('click', e => { const a = e.target.closest('a'); if (a && simples(e)) { e.preventDefault(); locais(false); a.blur(); if (a.dataset.l !== local.slug) mostrar(...achar(a.dataset.l)); } });
@@ -175,7 +181,7 @@
   $('#pontos').addEventListener('click', e => { const g = e.target.closest('.grupo'), a = e.target.closest('a'); if (g) { const s = g.closest('section'), c = $('#pontos'); abrirGrupo(s.dataset.g, s.classList.contains('fechado')); const r = s.getBoundingClientRect(), k = c.getBoundingClientRect(); /* mostra o grupo aberto sem tirar o título da vista */ if (r.top < k.top || r.bottom > k.bottom) c.scrollTop += Math.min(r.top - k.top, Math.max(0, r.bottom - k.bottom) || r.top - k.top); return; } if (a && simples(e)) { e.preventDefault(); if (cel()) recolher(); mostrar(...achar(local.slug, a.dataset.p)); } });
   $('#b-ant').onclick = () => mostrar(...vizinho(-1)); $('#b-prox').onclick = () => mostrar(...vizinho(1));
   $('#b-recolher').onclick = () => { painel(false); (cel() ? $('#b-lista') : $('#b-abrir')).focus(); }; $('#b-abrir').onclick = () => { painel(true); $('#b-recolher').focus(); };
-  $('#b-info').onclick = () => ficha($('#ficha').hidden); $('#b-ouvir').onclick = () => narracao.alternar(local); $('#b-comp').onclick = () => compartilhar(local, ponto);
+  $('#b-info').onclick = () => ficha($('#ficha').hidden); $('#b-ouvir').onclick = () => trilha.tem ? trilha.alternar() : narracao.alternar(local); $('#b-comp').onclick = () => compartilhar(local, ponto);
   $('#b-girar').onclick = () => definirGiro(!girando); const zoom = mais => local.tour3dvista ? ponte.zoom(mais) : demo && demo.zoom(mais ? -14 : 14); $('#b-mais').onclick = () => zoom(true); $('#b-menos').onclick = () => zoom(false);
   $('#b-vr').onclick = () => local.tour3dvista ? ponte.vr() : avisar('O modo VR funciona quando o tour do 3DVista estiver conectado.');
   $('#b-limpar').onclick = () => menus(false); $('#b-mostrar').onclick = () => menus(true);
@@ -185,7 +191,7 @@
 
   const daUrl = () => achar(location.pathname.replace(/index\.html$/, '').split('/').filter(Boolean).pop(), new URLSearchParams(location.search).get('ponto'));
   const dica = () => setTimeout(() => { try { if (local.tour3dvista || localStorage.vvDuplo) return; localStorage.vvDuplo = 1; avisar(`Dê dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} na direção para onde quer andar.${cel() ? ' Use dois dedos para aproximar.' : ''}`); } catch (e) {} }, 3500);
-  if (!editar) window.Capa ? Capa.noTour(app).then(dica) : dica(); // tela de entrada com as instruções
+  if (!editar) { const entrada = window.Capa ? Capa.noTour(app) : Promise.resolve(); if (VV.locais.some(l => l.narracoes)) botaoSom(); entrada.then(() => { trilha.entrou(); dica(); }); } // tela de entrada com as instruções
   Lampejo($('#v3d'), () => naTela && [naTela, local.tour3dvista ? ponte : demo]);
   if (cel()) painel(false); definirGiro(girando); mostrar(...daUrl(), { historico: 'replace' }).then(() => { if (editar) { const s = document.createElement('script'); s.src = RAIZ + 'assets/js/editor.js'; document.body.append(s); app.classList.add('editando'); } }); UI.botaoDireito(document, onde); if (!editar) UI.vlibras();
 })();

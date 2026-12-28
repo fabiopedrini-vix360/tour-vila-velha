@@ -12,7 +12,7 @@
     olho: t('<path d="M3 3l18 18M10 5.300A9.600 9.600 0 0 1 12 5c6 0 9.500 7 9.500 7a16 16 0 0 1-3 3.800M6.500 7.200A16 16 0 0 0 2.500 12S6 19 12 19a9.300 9.300 0 0 0 4-.9"/>'),
     enviar: t('<circle cx="18" cy="5" r="2.500"/><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="19" r="2.500"/><path d="m8.300 10.800 7.400-4.500M8.300 13.200l7.400 4.500"/>'),
     info: t('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.800v.1"/>'), som: t('<path d="M4 10v4h3.500L12 18V6L7.500 10zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'),
-    parar: t('<rect x="7" y="7" width="10" height="10" rx="1.500"/>'), lista: t('<path d="M4 6h16M4 12h16M4 18h10"/>'),
+    mudo: t('<path d="M4 10v4h3.500L12 18V6L7.500 10zM16 9.500l5 5M21 9.500l-5 5"/>'), pausar: t('<path d="M9 6.500v11M15 6.500v11"/>'), parar: t('<rect x="7" y="7" width="10" height="10" rx="1.500"/>'), lista: t('<path d="M4 6h16M4 12h16M4 18h10"/>'),
     mapa: t('<path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>'),
     link: t('<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>'),
     email: t('<rect x="3" y="5.500" width="18" height="13" rx="2"/><path d="m4 7.500 8 6 8-6"/>'), check: t('<path d="m5 12.500 4.500 4.500L19 7.500"/>'),
@@ -78,11 +78,45 @@
     parar() { if (this.a) { this.a.pause(); this.a = null; } this.u = null; if ('speechSynthesis' in window) speechSynthesis.cancel(); this.tocando = false; this.aoMudar && this.aoMudar(); } };
   addEventListener('pagehide', () => narracao.parar());
 
+  /* Narração por setor: local.narracoes = [[id da panorâmica, arquivo], ...], em dados.js.
+     Ao mudar de panorâmica, a narração para. Se a nova tiver narração, ela toca, sempre do começo. O botão de som desliga e o navegador lembra a escolha */
+  const trilha = (() => {
+    const a = new Audio(), prontos = {}, MUDO = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA';
+    let l = null, p = null, faixa = null, dentro = false, relogio, abaixa, voltar = false, ligado = true; try { ligado = localStorage.vvSom !== '0'; } catch (e) {}
+    const lista = () => l && l.narracoes || [], daqui = () => lista().find(n => n[0] === p.id), url = n => `${RAIZ}assets/audio/${l.slug}/${n[1]}`;
+    // guarda o arquivo antes da hora, para começar sem espera
+    const buscar = n => { const u = url(n); if (!(u in prontos)) { prontos[u] = null; fetch(u).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => prontos[u] = URL.createObjectURL(/m4a$/.test(u) ? new Blob([b], { type: 'audio/mp4' }) : b)).catch(() => delete prontos[u]); } };
+    const mudou = () => T.aoMudar && T.aoMudar();
+    function parar() { clearTimeout(relogio); clearInterval(abaixa); a.pause(); a.volume = 1; T.tocando = false; voltar = false; }
+    async function tocar(n, avisa) {
+      parar(); if (faixa !== n) { faixa = n; a.src = prontos[url(n)] || url(n); } T.tocando = true; mudou();
+      try { await a.play(); } catch (e) { if (faixa !== n || e.name === 'AbortError') return; T.tocando = false; faixa = null; mudou(); if (avisa) avisar('Não foi possível tocar o áudio.'); }
+    }
+    // a pessoa saiu da panorâmica: o som some rápido e para
+    function calar() { const toca = T.tocando; clearTimeout(relogio); clearInterval(abaixa); T.tocando = voltar = false; faixa = null; if (!toca) return parar(); let k = 5; abaixa = setInterval(() => { a.volume = Math.max(0, --k / 5); if (!k) { clearInterval(abaixa); a.pause(); a.volume = 1; } }, 50); }
+    const pausar = () => { parar(); mudou(); };
+    // o que o botão "Ouvir" toca: o ponto atual; senão, continua o que estava pausado; senão, a narração mais próxima antes deste ponto
+    const escolher = () => { if (daqui()) return daqui(); if (faixa) return faixa; const i = l.pontos.indexOf(p); return lista().map(n => [l.pontos.findIndex(q => q.id === n[0]), n]).filter(x => x[0] <= i).sort((x, y) => y[0] - x[0]).map(x => x[1])[0] || lista()[0]; };
+    a.addEventListener('ended', () => { if (!faixa) return; faixa = null; parar(); mudou(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (T.tocando) { pausar(); voltar = true; } } else if (voltar && faixa) tocar(faixa); });
+    addEventListener('pagehide', () => parar());
+    const T = { tocando: false, aoMudar: null, get tem() { return !!lista().length; }, get ligado() { return ligado; },
+      chegou(local, ponto) {
+        if (local !== l || ponto !== p) calar(); l = local; p = ponto; mudou(); const n = daqui(); if (n) buscar(n); else if (dentro) lista().forEach(buscar);
+        if (dentro && ligado && n && !T.tocando) { clearTimeout(relogio); relogio = setTimeout(() => tocar(n), 600); }
+      },
+      // clique em "Entrar no tour": o navegador só libera som depois de um clique
+      entrou() { dentro = true; const n = l && daqui(); if (n && ligado) tocar(n); else if (lista().length) { a.src = MUDO; a.play().catch(() => {}); } },
+      alternar() { T.tocando ? pausar() : tocar(escolher(), true); },
+      som() { ligado = !ligado; try { localStorage.vvSom = ligado ? 1 : 0; } catch (e) {} if (!ligado) pausar(); else if (daqui()) tocar(daqui(), true); } };
+    return T;
+  })();
+
   /* Se a logo oficial não carregar, mostra o nome em texto */
   const logo = (branca) => `<img class="logo-pmvv" src="${/^https?:/.test(branca ? VV.logoBranca : VV.logoAzul) ? '' : RAIZ}${branca ? VV.logoBranca : VV.logoAzul}" alt="Prefeitura de Vila Velha" onerror="this.outerHTML='<span class=&quot;logo-texto&quot;>Prefeitura de<b>Vila Velha</b></span>'">`;
 
   /* VLibras: o mesmo tradutor de Libras do site da prefeitura */
   function vlibras() { const d = document.createElement('div'); d.setAttribute('vw', ''); d.className = 'enabled'; d.innerHTML = '<div vw-access-button class="active"></div><div vw-plugin-wrapper><div class="vw-plugin-top-wrapper"></div></div>'; document.body.append(d); const s = document.createElement('script'); s.src = 'https://vlibras.gov.br/app/vlibras-plugin.js'; s.onload = () => { new window.VLibras.Widget('https://vlibras.gov.br/app'); if (document.readyState === 'complete' && window.onload) window.onload(); }; document.body.append(s); }
 
-  Object.assign(window, { UI: { RAIZ, $, $$, I, avisar, compartilhar, narracao, logo, urlLocal, mini, vlibras, botaoDireito, creditos } });
+  Object.assign(window, { UI: { RAIZ, $, $$, I, avisar, compartilhar, narracao, trilha, logo, urlLocal, mini, vlibras, botaoDireito, creditos } });
 })();

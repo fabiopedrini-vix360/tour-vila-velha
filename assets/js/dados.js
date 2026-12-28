@@ -32,6 +32,8 @@ window.VV = {
       slug: "convento-da-penha", nome: "Convento da Penha", categoria: "historia", capa: "7793",
       tour3dvista: "", // exemplo: "tours/convento-da-penha/index.htm"
       audio: "",       // exemplo: "assets/audio/convento-da-penha.mp3"
+      // narração por setor: [panorâmica, arquivo em assets/audio/convento-da-penha/]. Os textos estão em ferramentas/narracao
+      narracoes: [["8207", "01-portal-de-entrada.m4a"], ["7901", "02-escadaria-da-entrada.m4a"], ["7781", "03-nave-da-igreja.m4a"], ["8057", "04-sala-dos-milagres.m4a"], ["7970", "05-sala-de-exposicao.m4a"]],
       chamada: "O santuário no alto do penhasco, com a baía aos pés.",
       texto: ["Fundado em 1558 pelo frei Pedro Palácios, o Convento da Penha é um dos santuários mais antigos do Brasil e o principal símbolo de Vila Velha.", "Construído sobre um penhasco de 154 metros de altitude, reúne a capela-mor em madeira entalhada, corredores com pinturas e mirantes voltados para a baía e para o mar."],
       grupos: [
@@ -43,16 +45,18 @@ window.VV = {
         { nome: "Entrada do convento", pontos: [["7901", "escadaria-da-entrada", "Escadaria da entrada", -52, 4], ["7757", "sala-de-entrada", "Sala de entrada", -8, 0]] },
         { nome: "Igreja", pontos: [["7769", "entrada-da-igreja", "Entrada da igreja", 88, 0], ["7781", "nave-da-igreja", "Nave da igreja", 45, 2], ["7793", "altar-mor", "Altar-mor", 0, 4], ["7808", "capela-de-santana", "Capela de Sant'Ana", 0, 2]] },
         { nome: "Corredores", pontos: [["7886", "corredor-do-relogio", "Corredor do relógio", -80, 0], ["7871", "corredor-e-varanda", "Corredor e varanda", 75, 0], ["7859", "janela-da-baia", "Janela com vista da baía", 0, 0]] },
-        { nome: "Mirantes", pontos: [["7835", "varanda-oeste", "Varanda oeste", 0, 0], ["7823", "varanda-dos-fundos", "Varanda dos fundos", 0, 2], ["7847", "terraco-da-baia", "Terraço da baía", 0, 2]] }
+        { nome: "Mirantes", pontos: [["7835", "varanda-oeste", "Varanda oeste", 0, 0], ["7823", "varanda-dos-fundos", "Varanda dos fundos", 0, 2], ["7847", "terraco-da-baia", "Terraço da baía", 0, 2]] },
+        { nome: "Vista aérea", pontos: [["001_0046", "convento-da-penha-e-cidade", "Convento da Penha e cidade", 22, -14], ["001_0045", "convento-baia-e-terceira-ponte", "Convento, baía e Terceira Ponte", 45, -8]] }
       ]
     },
     {
       slug: "ponte-da-madalena", nome: "Ponte da Madalena", categoria: "natureza", capa: "7579",
       tour3dvista: "", audio: "",
+      narracoes: [["001_0022", "01-rio-ponte-e-praia.m4a"], ["7567", "02-entrada-da-passarela.m4a"], ["7591", "03-mirante-do-rio.m4a"], ["7603", "04-caminho-entre-as-arvores.m4a"], ["7543", "05-praca-dos-totens.m4a"]],
       chamada: "A passarela que cruza o rio Jucu até a restinga e o mar.",
       texto: ["A Ponte da Madalena cruza o rio Jucu, na Barra do Jucu, e leva a pé ou de bicicleta até a restinga e a praia.", "O passeio passa pelo pergolado de madeira, pelo mirante do rio e pelo caminho entre as árvores."],
       grupos: [
-        { nome: "Vista aérea", pontos: [["001_0022", "rio-ponte-e-praia", "Rio, ponte e praia", -45, -14], ["001_0023", "praia-e-passarela", "Praia e passarela", 60, -14], ["001_0024", "rio-e-manguezal", "Rio e manguezal", 45, -14]] },
+        { nome: "Vista aérea", pontos: [["001_0022", "rio-ponte-e-praia", "Rio, ponte e praia", -45, -14], ["001_0023", "praia-e-passarela", "Praia e passarela", 60, -14], ["001_0024", "rio-e-manguezal", "Rio e manguezal", 45, -14], ["001_0047", "praia-mata-e-estrada", "Praia, mata e estrada", -42, -12]] },
         { nome: "Ponte", pontos: [["7567", "entrada-da-passarela", "Entrada da passarela", 8, 2], ["7579", "passarela-com-pergolado", "Passarela com pergolado", 0, 2], ["7615", "passarela-sobre-o-rio", "Passarela sobre o rio", -5, 0], ["7591", "mirante-do-rio", "Mirante do rio", 0, -3], ["7627", "saida-da-passarela", "Saída da passarela", -80, 2]] },
         { nome: "Entorno", pontos: [["7603", "caminho-entre-as-arvores", "Caminho entre as árvores", -100, 0], ["7543", "praca-dos-totens", "Praça dos totens", 0, 5], ["7555", "restinga-e-praia", "Restinga e praia", 5, -2], ["7531", "praia", "Praia", 5, 0]] }
       ]
@@ -60,6 +64,7 @@ window.VV = {
     {
       slug: "igreja-do-rosario", nome: "Igreja do Rosário", categoria: "historia", capa: "7480",
       tour3dvista: "", audio: "",
+      narracoes: [["7480", "01-fachada.m4a"], ["7507", "02-nave.m4a"], ["7519", "03-altar.m4a"]],
       chamada: "A igreja mais antiga do estado, no Sítio Histórico da Prainha.",
       texto: ["A Igreja Nossa Senhora do Rosário fica na Prainha, onde Vila Velha começou. Sua origem remonta à chegada de Vasco Fernandes Coutinho, em 1535.", "O tour mostra a fachada na praça, a nave com piso de ladrilho e o altar."],
       grupos: [{ nome: "", pontos: [["7480", "fachada", "Fachada da igreja", 0, 5], ["7492", "interior", "Interior da igreja", 0, 2], ["7507", "nave", "Nave da igreja", -2, 5], ["7519", "altar", "Altar da igreja", 0, 2]] }]
@@ -67,10 +72,11 @@ window.VV = {
     {
       slug: "orla-da-praia", nome: "Orla da Praia", categoria: "natureza", capa: "001_0033",
       tour3dvista: "", audio: "",
+      narracoes: [["001_0033", "01-praia-predios-e-morro.m4a"], ["001_0029", "02-orla-e-ilhas.m4a"], ["7745", "03-calcadao.m4a"], ["7718", "04-banana-boat.m4a"]],
       chamada: "Calçadão, ciclovia e esporte à beira do mar.",
       texto: ["A orla de Vila Velha reúne calçadão, ciclovia, quiosques e áreas de esporte e lazer.", "Veja a praia do alto, com as ilhas e o morro ao fundo, e depois desça para caminhar pela areia."],
       grupos: [
-        { nome: "Vista aérea", pontos: [["001_0033", "praia-predios-e-morro", "Praia, prédios e morro", -42, -12], ["001_0032", "praia-e-pedras", "Praia e pedras", -42, -12], ["001_0031", "praia-e-morro", "Praia e morro", -25, -10], ["001_0030", "orla-e-predios", "Orla e prédios", 80, -10], ["001_0029", "orla-e-ilhas", "Orla e ilhas", 155, -10], ["001_0034", "orla-e-mar-aberto", "Orla e mar aberto", -120, -10]] },
+        { nome: "Vista aérea", pontos: [["001_0033", "praia-predios-e-morro", "Praia, prédios e morro", -42, -12], ["001_0032", "praia-e-pedras", "Praia e pedras", -42, -12], ["001_0031", "praia-e-morro", "Praia e morro", -25, -10], ["001_0030", "orla-e-predios", "Orla e prédios", 80, -10], ["001_0029", "orla-e-ilhas", "Orla e ilhas", 155, -10], ["001_0034", "orla-e-mar-aberto", "Orla e mar aberto", -120, -10], ["001_0048", "orla-predios-e-mar", "Orla, prédios e mar", -80, -12]] },
         { nome: "Calçadão", pontos: [["7745", "calcadao", "Calçadão da orla", 0, 2], ["7733", "quiosque", "Orla e quiosque", 0, 2], ["7654", "coqueiros", "Calçadão dos coqueiros", 0, 5], ["7666", "parquinho", "Parquinho", -28, 4]] },
         { nome: "Praia", pontos: [["7718", "banana-boat", "Praia com banana boat", 0, 0], ["7642", "praia-2", "Praia 2", 0, 2], ["7678", "praia-3", "Praia 3", 0, 2], ["7694", "praia-4", "Praia 4", 0, 2], ["7706", "praia-5", "Praia 5", 0, 0]] }
       ]
@@ -78,6 +84,7 @@ window.VV = {
     {
       slug: "farol-de-santa-luzia", nome: "Farol de Santa Luzia", categoria: "historia", capa: "8220",
       tour3dvista: "", audio: "",
+      narracoes: [["001_01_01", "01-farol-visto-do-alto.m4a"], ["8220", "02-praca-do-farol.m4a"], ["8256", "03-deck-com-vista-do-mar.m4a"], ["8328", "04-sala-da-memoria.m4a"]],
       chamada: "O farol de 1871 que guia a entrada da baía.",
       texto: ["Inaugurado em 1871, o Farol de Santa Luzia orienta os navios na entrada da baía de Vitória."],
       grupos: [
@@ -91,6 +98,7 @@ window.VV = {
     {
       slug: "ilhas-itatiaia", nome: "Ilhas Itatiaia", categoria: "natureza", capa: "001_02_31",
       tour3dvista: "", audio: "",
+      narracoes: [["001_02_30", "01-ilha-vista-do-alto.m4a"], ["02_10", "02-prainha.m4a"], ["02_04", "03-praia-da-lagoa.m4a"], ["02_16", "04-costao-leste.m4a"]],
       chamada: "Prainha, lagoa e costões a 800 metros da costa.",
       texto: ["As Ilhas Itatiaia ficam a cerca de 800 metros da costa de Vila Velha e são Área de Preservação Permanente.", "O tour dá a volta em uma das ilhas: a prainha, a cabana de madeira, a trilha, a lagoa que se forma entre as pedras e os costões voltados para a cidade e para o mar aberto.", "As aves marinhas se reproduzem aqui. Entre 15 de abril e 15 de outubro, período de defeso, o desembarque é proibido."],
       grupos: [
