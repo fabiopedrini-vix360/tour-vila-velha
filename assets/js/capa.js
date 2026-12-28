@@ -4,7 +4,7 @@
   const ICONE = 'seta-andar-parado.png'; // desenho do ícone de navegação mostrado na animação (pasta assets/icones)
   const lento = matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.VV_BARRA ||= {}; // ícones ligados, desligados e criados no editor
-  const aqui = () => VV.locais.find(x => x.pontos.length && x.slug === location.pathname.replace(/index\.html$/, '').split('/').filter(Boolean).pop()) || VV.locais[0], capaDe = l => l.pontos.find(x => x.id === l.capa) || l.pontos[0];
+  const aqui = () => VV.locais.find(x => x.pontos.length && x.slug === location.pathname.replace(/index\.html$/, '').split('/').filter(Boolean).pop()) || VV.locais[0], capaDe = l => l.pontos.find(x => x.id === (window.VV_INICIO || {})[l.slug]) || l.pontos.find(x => x.id === l.capa) || l.pontos[0], vistaDe = p => (window.VV_VISTAS || {})[p.id] || [p.yaw, p.pitch]; // a panorâmica inicial e a posição escolhidas no editor valem mais
   const cadastro = () => window.CLIENTE ? CLIENTE.contato : { endereco: `${aqui().nome}, Vila Velha, ES` };
   // computador: tem mouse e tela grande. O resto recebe as instruções de toque
   const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(max-width: 760px), (max-height: 500px)').matches;
@@ -18,7 +18,7 @@
     const seta = '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M4 2v20l5.200-4.600L12.600 26l4-1.700-3.400-7.900H20z"/></svg>', mao = '<svg viewBox="0 0 54 62" aria-hidden="true"><path d="M17 8.500a5 5 0 0 1 10 0V25c.5-4.500 8-4.500 8.500 0v2.500c.5-4 7.500-4 8 .5V30c.5-3.500 7-3.500 7 1v11c0 10-6 17-15.500 17h-4C25 59 21.500 56.500 18.500 52L7.600 37.500C5 33.500 10 29.500 13.500 33l3.500 4z"/></svg>';
     a.innerHTML = `<div class="cena-caixa"><div class="cena" aria-hidden="true"><div class="vista"></div><div class="vista outra"></div><img class="cena-icone" src="${RAIZ}assets/icones/${ICONE}" alt=""><i class="ponta"></i><i class="ponta dois"></i><div class="ponteiro"><i class="aperta"></i>${mouse ? seta : mao}</div></div>
       ${mouse ? '<div class="mesa" aria-hidden="true"><svg viewBox="0 0 60 84"><path class="corpo" d="M30 3c15 0 25 10 25 26v26c0 16-10 26-25 26S5 71 5 55V29C5 13 15 3 30 3z"/><path class="botao" d="M28 5.500v29H7.500V29C7.500 15 15.500 6 28 5.500z"/><path class="risco" d="M5 36h50M30 3v9M30 29v7"/><rect class="roda" x="26" y="12" width="8" height="17" rx="4"/></svg></div>' : ''}</div><ol>${passos.map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol>`;
-    const [v, o] = a.querySelectorAll('.vista'); v.style.backgroundImage = `url("${RAIZ}demo-panoramas/${capa.id}.jpg")`; v.style.setProperty('--meio', (((capa.yaw / 360 + .5) % 1) + 1) % 1); if (outra) o.style.backgroundImage = `url("${mini(outra.id)}")`;
+    const [v, o] = a.querySelectorAll('.vista'); v.style.backgroundImage = `url("${RAIZ}demo-panoramas/${capa.id}.jpg")`; v.style.setProperty('--meio', (((vistaDe(capa)[0] / 360 + .5) % 1) + 1) % 1); if (outra) o.style.backgroundImage = `url("${mini(outra.id)}")`;
     const li = a.querySelectorAll('li'), tempo = [5200, 4600, 4600]; let n = 0;
     (function passo() { if (n && !a.isConnected) return; const k = n++ % passos.length; if (!lento) { a.classList.remove('p1', 'p2', 'p3'); a.classList.add('p' + (k + 1)); li.forEach((x, i) => x.classList.toggle('vez', i === k)); setTimeout(passo, tempo[k]); } })();
     return a;
@@ -107,7 +107,7 @@
   const capa = capaDe(aqui()); preencher(document); if (!capa) return botaoDireito();
   const marcar = () => { try { sessionStorage.vvEntrou = 1; } catch (e) {} };
   $('#entrar').addEventListener('click', e => { if (!(e.metaKey || e.ctrlKey || e.shiftKey)) marcar(); }); clicarParaEntrar(document.body, () => { marcar(); location.href = $('#entrar').href; });
-  try { new Visualizador360($('#capa-360'), { fov: 80, girar: !lento, roda: false }).abrir(RAIZ + 'demo-panoramas/' + capa.id + '.jpg', capa.yaw, capa.pitch); } catch (e) { document.body.style.background = `url(${mini(capa.id)}) center/cover`; }
+  try { new Visualizador360($('#capa-360'), { fov: 80, girar: !lento, roda: false }).abrir(RAIZ + 'demo-panoramas/' + capa.id + '.jpg', ...vistaDe(capa).slice(0, 2)); } catch (e) { document.body.style.background = `url(${mini(capa.id)}) center/cover`; }
   botaoDireito(); vlibras();
   }
 })();

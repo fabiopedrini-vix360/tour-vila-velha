@@ -7,6 +7,8 @@
   window.VV_OCULTOS ||= []; // panorâmicas fora do menu: continuam abrindo pelas setas, pelo mapa e pelo link
   // menu mudado no editor: { local: [[grupo, [ids]], ...] }, com os grupos que a pessoa criou, renomeou ou excluiu. Panorâmica nova, que não está na lista, entra no grupo de mesmo nome ou no último
   window.VV_MENU ||= {};
+  window.VV_INICIO ||= {}; // panorâmica que abre primeiro em cada local, escolhida no editor. Sem escolha, é a primeira do menu
+  const inicial = l => l.pontos.find(p => p.id === VV_INICIO[l.slug]) || l.pontos[0];
   VV.locais.forEach(l => { l.original = l.grupos.map(g => [g.nome, [...g.pontos]]); });
   function arrumar(l) {
     const m = VV_MENU[l.slug]; let base = l.original;
@@ -41,7 +43,7 @@
   <div class="carga" id="carga" hidden><span></span>Abrindo o ponto</div>`;
 
   /* ---------- Troca de ponto e de local ---------- */
-  const achar = (slug, p) => { const l = prontos.find(x => x.slug === slug) || prontos[0]; return [l, l.pontos.find(x => x.slug === p) || l.pontos[0]]; };
+  const achar = (slug, p) => { const l = prontos.find(x => x.slug === slug) || prontos[0]; return [l, l.pontos.find(x => x.slug === p) || inicial(l)]; };
   // para onde a pessoa olha ao chegar em q: [giro, altura, zoom]. "de" é o ponto de onde ela veio, quando clicou num ícone
   function chegada(q, de) {
     const dele = de && VV_VISTAS[de + '>' + q.id]; if (dele) return dele;
@@ -68,7 +70,7 @@
     const mudouLocal = l !== local; local = l; ponto = p; naTela = null; limparSetas();
     if (mudouLocal) { narracao.parar(); montarLocal(); }
     trilha.chegou(l, p); abrirGrupo(p.grupo, true); marcarPonto(); mapa.ponto(l, p); document.title = `${p.nome} | ${l.nome} em 360°`;
-    if (historico) history[historico + 'State']({ l: l.slug, p: p.slug }, '', urlLocal(l, p === l.pontos[0] && !editar ? null : p) + (editar ? '&editar=1' : ''));
+    if (historico) history[historico + 'State']({ l: l.slug, p: p.slug }, '', urlLocal(l, p === inicial(l) && !editar ? null : p) + (editar ? '&editar=1' : ''));
     if (do3dvista) return montarSetas();
     if (l.tour3dvista) {
       $('#v360').hidden = true; $('#v3d').hidden = false; if (demo) demo.girar(false);
@@ -126,7 +128,7 @@
     a.addEventListener('pointermove', e => { if (!a.pega || Math.hypot(e.clientX - a.pega[0], e.clientY - a.pega[1]) < 4 && !a.movida) return; if (!a.movida && window.EDITOR) { EDITOR.guardar(); EDITOR.fechar(); } a.movida = true; const r = $('#v360').getBoundingClientRect(), d = demo.direcao(e.clientX - r.left, e.clientY - r.top); s[1] = Math.round(d.yaw * 10) / 10; s[2] = Math.round(d.pitch * 10) / 10; posicionar(); });
     a.addEventListener('pointerup', () => { a.pega = null; if (a.movida && window.EDITOR) EDITOR.desenhar(); });
   }
-  if (editar) { window.TOUR = { arrumar, abertos, abrirGrupo, refazerMenu() { const c = $('#pontos'), y = c.scrollTop; montarMenu(); marcarPonto(); c.scrollTop = y; }, renomear(p, n) { p.nome = p.nome3dvista = n; const s = $(`#pontos a[data-p="${p.slug}"] > span`); if (s) s.textContent = n; if (p === ponto) { $('.agora b').textContent = n; document.title = `${n} | ${local.nome} em 360°`; } }, get local() { return local; }, get ponto() { return ponto; }, get demo() { return demo; }, mostrar, montarSetas, natural, chegada, deFrente, definirGiro: on => definirGiro(on), icone: s => (setas.find(x => x[1] === s) || [])[0], estilo: s => { const a = TOUR.icone(s); if (a) estilo(a, s); } }; }
+  if (editar) { window.TOUR = { inicial, abertura, arrumar, abertos, abrirGrupo, refazerMenu() { const c = $('#pontos'), y = c.scrollTop; montarMenu(); marcarPonto(); c.scrollTop = y; }, renomear(p, n) { p.nome = p.nome3dvista = n; const s = $(`#pontos a[data-p="${p.slug}"] > span`); if (s) s.textContent = n; if (p === ponto) { $('.agora b').textContent = n; document.title = `${n} | ${local.nome} em 360°`; } }, get local() { return local; }, get ponto() { return ponto; }, get demo() { return demo; }, mostrar, montarSetas, natural, chegada, deFrente, definirGiro: on => definirGiro(on), icone: s => (setas.find(x => x[1] === s) || [])[0], estilo: s => { const a = TOUR.icone(s); if (a) estilo(a, s); } }; }
 
   function montarMenu() {
     $('#pontos').innerHTML = local.grupos.map(g => ({ nome: g.nome, pontos: g.pontos.filter(visivel) })).filter(g => editar || g.pontos.length).map(g => `<section data-g="${g.nome}">${g.nome || editar ? `<h2><button class="grupo"><span>${g.nome || 'Grupo sem nome'}</span><small aria-label="${g.pontos.length} ${g.pontos.length === 1 ? 'ponto' : 'pontos'}">${g.pontos.length}</small>${I.dir}</button>${editar ? '<button class="lapis"></button>' : ''}</h2>` : ''}<ul>${g.pontos.map(p => `<li><a href="${urlLocal(local, p)}" data-p="${p.slug}"><img src="${mini(p.id)}" alt="" loading="lazy"><span>${p.nome}</span></a>${editar ? `<button class="olho" data-olho="${p.id}"></button>` : ''}</li>`).join('')}</ul></section>`).join('');
@@ -151,7 +153,7 @@
     a.innerHTML = vl === local ? I.dir : `<span>${vl.nome}</span>${I.dir}`; a.classList.toggle('outro', vl !== local);
     a.setAttribute('aria-label', vl === local ? 'Próximo ponto: ' + vp.nome : 'Ir para ' + vl.nome); a.title = a.getAttribute('aria-label'); b.setAttribute('aria-label', bl === local ? 'Ponto anterior: ' + bp.nome : 'Voltar para ' + bl.nome); b.title = b.getAttribute('aria-label');
   }
-  function vizinho(d) { const ps = local.pontos; for (let i = ps.indexOf(ponto) + d; ps[i]; i += d) if (visivel(ps[i])) return [local, ps[i]]; const l = prontos[(prontos.indexOf(local) + d + prontos.length) % prontos.length], v = l.pontos.filter(visivel); return [l, d > 0 ? v[0] : v.at(-1)]; }
+  function vizinho(d) { const ps = local.pontos; for (let i = ps.indexOf(ponto) + d; ps[i]; i += d) if (visivel(ps[i])) return [local, ps[i]]; const l = prontos[(prontos.indexOf(local) + d + prontos.length) % prontos.length], v = l.pontos.filter(visivel); return [l, d > 0 ? inicial(l) : v.at(-1)]; }
 
   /* ---------- Controles ---------- */
   const definirGiro = on => { girando = on; if (local && local.tour3dvista) ponte && ponte.girar(on); else if (demo) demo.girar(on); $('#b-girar').setAttribute('aria-pressed', on); };
@@ -191,7 +193,10 @@
 
   const daUrl = () => achar(location.pathname.replace(/index\.html$/, '').split('/').filter(Boolean).pop(), new URLSearchParams(location.search).get('ponto'));
   const dica = () => setTimeout(() => { try { if (local.tour3dvista || localStorage.vvDuplo) return; localStorage.vvDuplo = 1; avisar(`Dê dois ${matchMedia('(pointer: coarse)').matches ? 'toques' : 'cliques'} na direção para onde quer andar.${cel() ? ' Use dois dedos para aproximar.' : ''}`); } catch (e) {} }, 3500);
-  if (!editar) { const entrada = window.Capa ? Capa.noTour(app) : Promise.resolve(); if (VV.locais.some(l => l.narracoes)) botaoSom(); entrada.then(() => { trilha.entrou(); dica(); }); } // tela de entrada com as instruções
-  Lampejo($('#v3d'), () => naTela && [naTela, local.tour3dvista ? ponte : demo]);
-  if (cel()) painel(false); definirGiro(girando); mostrar(...daUrl(), { historico: 'replace' }).then(() => { if (editar) { const s = document.createElement('script'); s.src = RAIZ + 'assets/js/editor.js'; document.body.append(s); app.classList.add('editando'); } }); UI.botaoDireito(document, onde); if (!editar) UI.vlibras();
+  // abertura em mini planeta: ao entrar no tour, a imagem se aproxima até a panorâmica. Os ícones aparecem na chegada
+  async function abertura(suave) { if (!demo || local.tour3dvista) return; app.classList.add('no-planeta'); try { await demo.planeta(suave); } finally { app.classList.remove('no-planeta'); } }
+  const direto = new URLSearchParams(location.search).has('direto'), entrou = async () => { const naVista = !!naTela; if (!direto) { await primeira; await abertura(naVista); } dica(); };
+  if (!editar) { const entrada = window.Capa ? Capa.noTour(app) : Promise.resolve(); if (VV.locais.some(l => l.narracoes)) botaoSom(); entrada.then(() => { trilha.entrou(); entrou(); }); } // tela de entrada com as instruções
+  Lampejo($('#v3d'), () => naTela && !app.classList.contains('no-planeta') && [naTela, local.tour3dvista ? ponte : demo]);
+  if (cel()) painel(false); definirGiro(girando); const primeira = mostrar(...daUrl(), { historico: 'replace' }); primeira.then(() => { if (editar) { const s = document.createElement('script'); s.src = RAIZ + 'assets/js/editor.js'; document.body.append(s); app.classList.add('editando'); } }); UI.botaoDireito(document, onde); if (!editar) UI.vlibras();
 })();
