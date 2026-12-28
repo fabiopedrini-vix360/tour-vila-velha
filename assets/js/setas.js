@@ -5,7 +5,8 @@
    VV_VISTAS: ângulo de chegada [giro, altura, zoom]. "ponto" vale para o menu; "origem>destino" vale para o ícone.
    VV_OCULTOS: panorâmicas que não aparecem no menu. Continuam abrindo pelas setas, pelo mapa e pelo link.
    VV_MENU: grupos do menu e a ordem das panorâmicas, só nos locais em que foram mudados.
-   VV_BARRA: ícones da barra e da tela de início, só o que foi mudado. "info" e "mapa": false = desligado; "whats" e "insta": [ligado, valor]; "extras": [[nome, link, desenho, ligado], ...]. */
+   VV_BARRA: ícones da barra e da tela de início, só o que foi mudado. "info" e "mapa": false = desligado; "whats" e "insta": [ligado, valor]; "extras": [[nome, link, desenho, ligado], ...].
+   VV_INICIO: panorâmica que abre primeiro em cada local. Sem escolha, é a primeira do menu. */
 window.VV_SETAS = {
   // Convento da Penha
   "8207": [["8195", 3.0, -11.9, 1.25, 0.0, 65.0, "", 0.0]], // Portal de entrada
@@ -212,18 +213,26 @@ window.VV_VISTAS = {
   "7847>7823": [-104.0, -4.0, 82.0],
   "001_0046>7934": [-73.7, -4.3, 82.0],
   "001_0045>8120": [168.9, 7.9, 82.0],
+  "001_0022": [-89.6, -20.0, 82.0],
   "001_0023>001_0047": [-26.6, -6.5, 82.0],
   "001_0024>001_0047": [-10.3, -8.2, 82.0],
   "001_0047>001_0023": [-175.2, -1.1, 82.0],
   "001_0047>001_0024": [-137.7, -12.3, 82.0],
+  "7480": [6.4, -2.5, 82.0],
+  "001_0033": [-150.8, -24.2, 82.0],
   "001_0034>001_0048": [117.0, -3.5, 82.0],
   "001_0048>001_0034": [-97.1, -2.2, 82.0],
   "001_01_01": [29.5, -19.6, 82.0],
-  "8292>8220": [-88.0, 10.0, 90.0]
+  "8292>8220": [-88.0, 10.0, 90.0],
+  "001_02_31": [142.1, -28.9, 82.0]
 };
 window.VV_OCULTOS = [
 ];
 window.VV_MENU = {
 };
 window.VV_BARRA = {
+};
+window.VV_INICIO = {
+  "convento-da-penha": "001_0046",
+  "ilhas-itatiaia": "001_02_31"
 };

@@ -75,7 +75,7 @@
     }
     _quadro(t) {
       const dt = Math.min(.05, (t - this._t) / 1000); this._t = t; if (!this.tb) return;
-      if (this.girando && !this.arrasta && !this.passo) this.yaw += this.velocidade * dt;
+      if (!this.mundo && this.girando && !this.arrasta && !this.passo) this.yaw += this.velocidade * dt;
       if (!this.arrasta) { this.yaw += this.vy * dt; this.pitch += this.vp * dt; const k = Math.exp(-4 * dt); this.vy = Math.abs(this.vy) < .05 ? 0 : this.vy * k; this.vp = Math.abs(this.vp) < .05 ? 0 : this.vp * k; }
       this.pitch = lim(this.pitch, -85, 85); this.fov += (this.fovAlvo - this.fov) * Math.min(1, dt * 9); if (Math.abs(this.fovAlvo - this.fov) < .02) this.fov = this.fovAlvo;
       if (this.passo) { const p = this.passo; p.t = Math.min(1, p.t + dt / p.dur); const k = p.t * p.t * (3 - 2 * p.t); this.fov = this.fovAlvo = p.fov * (1 - .4 * k); if (p.preso) this._prender(p); if (p.t === 1) { this.passo = null; p.ok(); } }
@@ -88,8 +88,8 @@
       const gl = this.gl, c = this.c, r = this.op.captura ? 1 : Math.min(2, devicePixelRatio || 1);
       if (!this.op.captura) { const w = Math.round(c.clientWidth * r), h = Math.round(c.clientHeight * r); if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } }
       gl.viewport(0, 0, c.width, c.height); const L = this.loc, f = (n, v) => gl.uniform1f(L[n], v), asp = c.width / c.height; let yaw = this.yaw, pitch = this.pitch, esc = Math.tan(this.fov * RAD / 2), dist = 0;
-      if (this.mundo) { const t = this.mundo.t, s = x => { x = lim(x, 0, 1); return x * x * (3 - 2 * x); }, k = s((t - .1) / .9), longe = 3.1 / Math.min(1, asp); // longe: o planeta cabe inteiro na tela, em pé ou deitada
-        yaw -= 150 * (1 - t) ** 1.7; pitch = -90 + (pitch + 90) * s((t - .28) / .72); esc = longe ** (1 - k) * esc ** k; dist = 1 - k; }
+      if (this.mundo) { const x = lim((this.mundo.t - .15) / .85, 0, 1), k = x < .5 ? 4 * x ** 3 : 1 - 4 * (1 - x) ** 3, longe = 6.5 / Math.sqrt(Math.min(1, asp)); // sem giro: o planeta espera um instante e a vista se aproxima, devagar, rápido e devagar. longe: quanto céu aparece em volta
+        pitch = -90 + (pitch + 90) * k; esc = longe ** (1 - k) * esc ** k; dist = 1 - k; }
       f('mixv', this.mix); f('yaw', yaw * RAD); f('pitch', pitch * RAD); f('yawA', (this.yawA || 0) * RAD); f('pitchA', (this.pitchA || 0) * RAD); f('esc', esc); f('dist', dist); f('escA', Math.tan((this.fovA || this.fov) * RAD / 2)); f('asp', asp);
       gl.drawArrays(gl.TRIANGLES, 0, 3); this._sujo = false; this.op.aoDesenhar && this.op.aoDesenhar();
     }
